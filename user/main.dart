@@ -29,6 +29,7 @@ class PromptGoAds with WidgetsBindingObserver {
   int _clickCount = 0;
   bool _wasBackgrounded = false;
   bool _appOpenShowing = false;
+  bool _fullScreenAdShowing = false;
   bool _initialized = false;
 
   Future<void> initialize() async {
@@ -67,10 +68,11 @@ class PromptGoAds with WidgetsBindingObserver {
     if (ad == null) return false;
     _rewarded = null;
     var earned = false;
+    _fullScreenAdShowing = true;
     final done = Completer<bool>();
     ad.fullScreenContentCallback = FullScreenContentCallback(
-      onAdDismissedFullScreenContent: (ad) { ad.dispose(); unawaited(_loadRewarded()); if (!done.isCompleted) done.complete(earned); },
-      onAdFailedToShowFullScreenContent: (ad, error) { debugPrint('Rewarded show failed: $error'); ad.dispose(); unawaited(_loadRewarded()); if (!done.isCompleted) done.complete(false); },
+      onAdDismissedFullScreenContent: (ad) { ad.dispose(); _fullScreenAdShowing = false; unawaited(_loadRewarded()); if (!done.isCompleted) done.complete(earned); },
+      onAdFailedToShowFullScreenContent: (ad, error) { debugPrint('Rewarded show failed: $error'); ad.dispose(); _fullScreenAdShowing = false; unawaited(_loadRewarded()); if (!done.isCompleted) done.complete(false); },
     );
     ad.show(onUserEarnedReward: (_, reward) { earned = true; });
     return done.future;
@@ -95,10 +97,11 @@ class PromptGoAds with WidgetsBindingObserver {
     final ad = _interstitial;
     if (ad == null) { _loadInterstitial(); return; }
     _interstitial = null;
+    _fullScreenAdShowing = true;
     final done = Completer<void>();
     ad.fullScreenContentCallback = FullScreenContentCallback(
-      onAdDismissedFullScreenContent: (ad) { ad.dispose(); _loadInterstitial(); if (!done.isCompleted) done.complete(); },
-      onAdFailedToShowFullScreenContent: (ad, error) { debugPrint('Interstitial show failed: $error'); ad.dispose(); _loadInterstitial(); if (!done.isCompleted) done.complete(); },
+      onAdDismissedFullScreenContent: (ad) { ad.dispose(); _fullScreenAdShowing = false; _loadInterstitial(); if (!done.isCompleted) done.complete(); },
+      onAdFailedToShowFullScreenContent: (ad, error) { debugPrint('Interstitial show failed: $error'); ad.dispose(); _fullScreenAdShowing = false; _loadInterstitial(); if (!done.isCompleted) done.complete(); },
     );
     ad.show();
     await done.future;
@@ -121,16 +124,17 @@ class PromptGoAds with WidgetsBindingObserver {
     final ad = _appOpen!;
     _appOpen = null;
     _appOpenShowing = true;
+    _fullScreenAdShowing = true;
     ad.fullScreenContentCallback = FullScreenContentCallback(
-      onAdDismissedFullScreenContent: (ad) { ad.dispose(); _appOpenShowing = false; _loadAppOpen(); },
-      onAdFailedToShowFullScreenContent: (ad, error) { debugPrint('App-open show failed: $error'); ad.dispose(); _appOpenShowing = false; _loadAppOpen(); },
+      onAdDismissedFullScreenContent: (ad) { ad.dispose(); _appOpenShowing = false; _fullScreenAdShowing = false; _loadAppOpen(); },
+      onAdFailedToShowFullScreenContent: (ad, error) { debugPrint('App-open show failed: $error'); ad.dispose(); _appOpenShowing = false; _fullScreenAdShowing = false; _loadAppOpen(); },
     );
     ad.show();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused) {
+    if (state == AppLifecycleState.paused && !_fullScreenAdShowing) {
       _wasBackgrounded = true;
     } else if (state == AppLifecycleState.resumed && _wasBackgrounded) {
       _wasBackgrounded = false;
