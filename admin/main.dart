@@ -1451,7 +1451,7 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
   Future<void> _setAdminFlag(String email, String action, bool enabled) async {
     try {
       await _invoke(action, {'email': email, 'enabled': enabled});
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(action == 'set_admin_active' ? (enabled ? 'Admin activated.' : 'Admin deactivated.') : (enabled ? 'Email marked verified.' : 'Email verification removed.'))));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(action == 'set_admin_active' ? (enabled ? 'Admin activated.' : 'Admin deactivated.') : action == 'set_admin_email_verified' ? (enabled ? 'Email marked verified.' : 'Email verification removed.') : (enabled ? 'Blue tick enabled.' : 'Blue tick removed.'))));
       await _refresh();
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not update admin: $e')));
