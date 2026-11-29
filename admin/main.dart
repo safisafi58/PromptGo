@@ -1,5 +1,5 @@
 import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show Supabase, AuthState, AuthException;
 import 'package:firebase_database/firebase_database.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:image_picker/image_picker.dart';
@@ -17,6 +17,10 @@ const options = FirebaseOptions(
   databaseURL: 'https://romptgo-default-rtdb.firebaseio.com',
   storageBucket: 'romptgo.firebasestorage.app',
 );
+const supabaseUrl = 'https://evaammherpizsntcbzbf.supabase.co';
+const supabasePublishableKey = 'sb_publishable_ZYPPNKKdKoi2-_gMiIl-cw_nJ87SQCZ';
+const adminEmail = 'noorrahmansayede07@gmail.com';
+
 const creatorSocialPlatforms = <String>['facebook', 'instagram', 'telegram', 'tiktok', 'youtube', 'x', 'linkedin', 'website'];
 
 const promptCategories = <String>[
@@ -27,6 +31,7 @@ const promptCategories = <String>[
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: options);
+  await Supabase.initialize(url: supabaseUrl, publishableKey: supabasePublishableKey);
   runApp(const PromptGoAdmin());
 }
 
@@ -137,11 +142,12 @@ class _AdminSplashState extends State<AdminSplash> with SingleTickerProviderStat
 class AdminGate extends StatelessWidget {
   const AdminGate({super.key});
   @override
-  Widget build(BuildContext context) => StreamBuilder<User?>(
-    stream: FirebaseAuth.instance.authStateChanges(),
+  Widget build(BuildContext context) => StreamBuilder<AuthState>(
+    stream: Supabase.instance.client.auth.onAuthStateChange,
     builder: (context, snapshot) {
       if (snapshot.connectionState == ConnectionState.waiting) return const Scaffold(body: Center(child: CircularProgressIndicator()));
-      return snapshot.data == null ? const AdminLoginPage() : const AdminHome();
+      final user = snapshot.data?.session?.user ?? Supabase.instance.client.auth.currentUser;
+      return user == null || user.email?.toLowerCase() != adminEmail ? const AdminLoginPage() : const AdminHome();
     },
   );
 }
@@ -152,45 +158,44 @@ class AdminLoginPage extends StatefulWidget {
   State<AdminLoginPage> createState() => _AdminLoginPageState();
 }
 class _AdminLoginPageState extends State<AdminLoginPage> {
-  final email = TextEditingController();
+  final email = TextEditingController(text: adminEmail);
   final password = TextEditingController();
   bool creating = false, busy = false, hidePassword = true;
   String? error;
   @override
   void dispose() { email.dispose(); password.dispose(); super.dispose(); }
 
-  String readableError(FirebaseAuthException e) {
-    switch (e.code) {
-      case 'invalid-credential':
-      case 'wrong-password':
-      case 'user-not-found': return 'Email or password is incorrect.';
-      case 'email-already-in-use': return 'This email already has an account. Sign in instead.';
-      case 'weak-password': return 'Password must be at least 6 characters.';
-      case 'invalid-email': return 'Please enter a valid email address.';
-      case 'operation-not-allowed': return 'Enable Email/Password in Firebase Authentication settings.';
-      case 'network-request-failed': return 'Network error. Check your internet connection.';
-      case 'too-many-requests': return 'Too many attempts. Please try again later.';
-      default: return '${e.message ?? e.code} (${e.code})';
-    }
+  String readableError(AuthException e) {
+    final message = e.message.toLowerCase();
+    if (message.contains('invalid login credentials')) return 'Email or password is incorrect.';
+    if (message.contains('already registered')) return 'This email already has an account. Sign in instead.';
+    if (message.contains('password') && message.contains('least')) return 'Password must be at least 6 characters.';
+    if (message.contains('email')) return 'Please check the email address and confirmation status.';
+    if (message.contains('rate limit')) return 'Too many attempts. Please try again later.';
+    return e.message;
   }
 
   Future<void> submit() async {
-    if (email.text.trim().isEmpty || password.text.isEmpty) {
-      setState(() => error = 'Enter your email and password.');
+    final enteredEmail = email.text.trim().toLowerCase();
+    if (enteredEmail != adminEmail) {
+      setState(() => error = 'Only the authorized PromptGo admin email can access this panel.');
+      return;
+    }
+    if (password.text.isEmpty) {
+      setState(() => error = 'Enter your password.');
       return;
     }
     setState(() { busy = true; error = null; });
     try {
       if (creating) {
-        await FirebaseAuth.instance.createUserWithEmailAndPassword(
-          email: email.text.trim(), password: password.text,
-        );
+        final response = await Supabase.instance.client.auth.signUp(email: enteredEmail, password: password.text);
+        if (response.session == null && mounted) {
+          setState(() => error = 'Account created. Confirm the email from your inbox, then sign in.');
+        }
       } else {
-        await FirebaseAuth.instance.signInWithEmailAndPassword(
-          email: email.text.trim(), password: password.text,
-        );
+        await Supabase.instance.client.auth.signInWithPassword(email: enteredEmail, password: password.text);
       }
-    } on FirebaseAuthException catch (e) {
+    } on AuthException catch (e) {
       if (mounted) setState(() => error = readableError(e));
     } catch (e) {
       if (mounted) setState(() => error = 'Sign-in failed: $e');
@@ -200,14 +205,15 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
   }
 
   Future<void> resetPassword() async {
-    if (email.text.trim().isEmpty) {
-      setState(() => error = 'Enter your email first, then tap Forgot password.');
+    final enteredEmail = email.text.trim().toLowerCase();
+    if (enteredEmail != adminEmail) {
+      setState(() => error = 'Enter the authorized admin email first.');
       return;
     }
     try {
-      await FirebaseAuth.instance.sendPasswordResetEmail(email: email.text.trim());
+      await Supabase.instance.client.auth.resetPasswordForEmail(enteredEmail);
       if (mounted) setState(() => error = 'Password reset email sent. Check your inbox.');
-    } on FirebaseAuthException catch (e) {
+    } on AuthException catch (e) {
       if (mounted) setState(() => error = readableError(e));
     }
   }
@@ -223,9 +229,9 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
           const SizedBox(height: 18),
           Text(creating ? 'Create Admin Account' : 'Admin Sign In', textAlign: TextAlign.center, style: const TextStyle(fontSize: 27, fontWeight: FontWeight.w900)),
           const SizedBox(height: 8),
-          Text(creating ? 'Create your account to manage PromptGo.' : 'Sign in to manage your prompt library.', textAlign: TextAlign.center),
+          Text(creating ? 'Create the authorized PromptGo administrator account.' : 'Sign in to manage your prompt library.', textAlign: TextAlign.center),
           const SizedBox(height: 28),
-          TextField(controller: email, keyboardType: TextInputType.emailAddress, autocorrect: false, decoration: const InputDecoration(labelText: 'Email address', prefixIcon: Icon(Icons.email_outlined), border: OutlineInputBorder())),
+          TextField(controller: email, keyboardType: TextInputType.emailAddress, autocorrect: false, decoration: const InputDecoration(labelText: 'Admin email address', prefixIcon: Icon(Icons.email_outlined), border: OutlineInputBorder())),
           const SizedBox(height: 14),
           TextField(controller: password, obscureText: hidePassword, decoration: InputDecoration(labelText: 'Password', prefixIcon: const Icon(Icons.lock_outline), border: const OutlineInputBorder(), suffixIcon: IconButton(onPressed: () => setState(() => hidePassword = !hidePassword), icon: Icon(hidePassword ? Icons.visibility : Icons.visibility_off)))),
           if (error != null) Padding(padding: const EdgeInsets.only(top: 14), child: Text(error!, style: const TextStyle(color: Colors.red, fontWeight: FontWeight.w600))),
@@ -234,13 +240,12 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
           if (!creating) TextButton(onPressed: busy ? null : resetPassword, child: const Text('Forgot password?')),
           TextButton(onPressed: busy ? null : () => setState(() { creating = !creating; error = null; }), child: Text(creating ? 'Already have an account? Sign in' : 'First time? Create admin account')),
           const SizedBox(height: 8),
-          const Text('Firebase Authentication must have Email/Password enabled.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12)),
+          const Text('Secure sign-in powered by Supabase Auth.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12)),
         ],
       )),
     )),
   );
 }
-
 
 class AdminAdsPage extends StatefulWidget {
   const AdminAdsPage({super.key});
@@ -362,17 +367,17 @@ class AdminHome extends StatelessWidget {
         UserAccountsDrawerHeader(
           margin: EdgeInsets.zero,
           accountName: const Text('Admin Profile', style: TextStyle(fontWeight: FontWeight.w900)),
-          accountEmail: Text(FirebaseAuth.instance.currentUser?.email ?? 'Admin account'),
+          accountEmail: Text(Supabase.instance.client.auth.currentUser?.email ?? 'Admin account'),
           currentAccountPicture: const CircleAvatar(child: Icon(Icons.admin_panel_settings_rounded, size: 30)),
         ),
-        ListTile(leading: const Icon(Icons.person_outline), title: const Text('Admin profile'), subtitle: Text('UID: ${FirebaseAuth.instance.currentUser?.uid ?? 'Unavailable'}')),
+        ListTile(leading: const Icon(Icons.person_outline), title: const Text('Admin profile'), subtitle: Text('UID: ${Supabase.instance.client.auth.currentUser?.id ?? 'Unavailable'}')),
         ListTile(leading: const Icon(Icons.short_text_rounded), title: const Text('Short Prompts'), subtitle: const Text('Manage short title-and-prompt cards'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminShortPromptsPage())); }),
         ListTile(leading: const Icon(Icons.campaign_outlined), title: const Text('Advertisements'), subtitle: const Text('Create, schedule, edit or remove ads'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminAdsPage())); }),
         ListTile(leading: const Icon(Icons.manage_accounts_outlined), title: const Text('App information & creator'), subtitle: const Text('Edit creator details and contacts'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminManagementPage())); }),
         ListTile(leading: const Icon(Icons.telegram), title: const Text('Add Telegram post'), subtitle: const Text('Import image and text from a public channel'), onTap: () { Navigator.pop(context); addTelegramPrompt(context, ref); }),
         ListTile(leading: const Icon(Icons.system_update_alt), title: const Text('App update'), subtitle: const Text('Publish a required user app update'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminManagementPage(initialTab: 1))); }),
         const ListTile(leading: Icon(Icons.info_outline), title: Text('PromptGo Admin'), subtitle: Text('Version 1.0.0')),
-        ListTile(leading: const Icon(Icons.logout), title: const Text('Sign out'), onTap: () { Navigator.pop(context); FirebaseAuth.instance.signOut(); }),
+        ListTile(leading: const Icon(Icons.logout), title: const Text('Sign out'), onTap: () { Navigator.pop(context); Supabase.instance.client.auth.signOut(); }),
       ]))),
       appBar: AppBar(
         title: const Text('PromptGo Admin', style: TextStyle(fontWeight: FontWeight.w900)),
