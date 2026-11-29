@@ -8,7 +8,6 @@ dependencies:
     sdk: flutter
   firebase_database: ^11.3.10
   supabase_flutter: ^2.9.1
-  firebase_storage: ^12.4.10
   image_picker: ^1.1.2
   http: ^1.4.0
   html: ^0.15.6
