@@ -397,8 +397,7 @@ class _AdminAdsPageState extends State<AdminAdsPage> {
           final data = Map<dynamic,dynamic>.from(entry.value as Map);
           final startAt = data['startAt'] is num ? DateTime.fromMillisecondsSinceEpoch((data['startAt'] as num).toInt()) : null;
           final endAt = data['endAt'] is num ? DateTime.fromMillisecondsSinceEpoch((data['endAt'] as num).toInt()) : null;
-          final now = DateTime.now();
-          final active = data['enabled'] == true && startAt != null && endAt != null && !now.isBefore(startAt) && now.isBefore(endAt);
+          final now = DateTime.now();          final active = data['enabled'] == true && startAt != null && endAt != null && !now.isBefore(startAt) && now.isBefore(endAt);
           return Card(child: ListTile(
             leading: ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.network((data['imageUrl'] ?? '').toString(), width: 58, height: 58, fit: BoxFit.cover, errorBuilder: (_,__,___) => const SizedBox(width:58,height:58,child: Icon(Icons.image_not_supported)))),
             title: Text((data['title'] ?? 'Advertisement').toString(), style: const TextStyle(fontWeight: FontWeight.bold)),
@@ -431,9 +430,15 @@ class AdminHome extends StatefulWidget {
 class _AdminHomeState extends State<AdminHome> {
   bool get isOwner => widget.isOwner;
 
+  late final Future<Map<String, dynamic>> _drawerProfileFuture;
+
   @override
   void initState() {
     super.initState();
+    _drawerProfileFuture = AdminApi.call('get_my_profile').then((data) {
+      final raw = data['profile'];
+      return raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) => _showStartupNotifications());
   }
 
@@ -462,11 +467,24 @@ class _AdminHomeState extends State<AdminHome> {
     final ref = FirebaseDatabase.instance.ref('prompts');
     return Scaffold(
       drawer: Drawer(child: SafeArea(child: ListView(padding: EdgeInsets.zero, children: [
-        UserAccountsDrawerHeader(
-          margin: EdgeInsets.zero,
-          accountName: const Text('Admin Profile', style: TextStyle(fontWeight: FontWeight.w900)),
-          accountEmail: Text(Supabase.instance.client.auth.currentUser?.email ?? 'Admin account'),
-          currentAccountPicture: const CircleAvatar(child: Icon(Icons.admin_panel_settings_rounded, size: 30)),
+        FutureBuilder<Map<String, dynamic>>(
+          future: _drawerProfileFuture,
+          builder: (context, snapshot) {
+            final profile = snapshot.data ?? const <String, dynamic>{};
+            final firstName = (profile['first_name'] ?? '').toString().trim();
+            final lastName = (profile['last_name'] ?? '').toString().trim();
+            final metadata = Supabase.instance.client.auth.currentUser?.userMetadata ?? const <String, dynamic>{};
+            final fallbackName = (metadata['full_name'] ?? metadata['name'] ?? '').toString().trim();
+            final profileName = [firstName, lastName].where((part) => part.isNotEmpty).join(' ');
+            final displayName = profileName.isNotEmpty ? profileName : (fallbackName.isNotEmpty ? fallbackName : 'Admin Profile');
+            final profileEmail = (profile['email'] ?? Supabase.instance.client.auth.currentUser?.email ?? 'Admin account').toString();
+            return UserAccountsDrawerHeader(
+              margin: EdgeInsets.zero,
+              accountName: Text(displayName, style: const TextStyle(fontWeight: FontWeight.w900)),
+              accountEmail: Text(profileEmail),
+              currentAccountPicture: const CircleAvatar(child: Icon(Icons.admin_panel_settings_rounded, size: 30)),
+            );
+          },
         ),
         ListTile(leading: const Icon(Icons.person_outline), title: const Text('Admin profile'), subtitle: const Text('Edit your personal details'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => AdminProfilePage(isOwner: isOwner))); }),
         ListTile(leading: const Icon(Icons.report_problem_outlined), title: Text(isOwner ? 'Admin reports' : 'Report a problem'), subtitle: Text(isOwner ? 'View reports from secondary admins' : 'Send a report to the primary admin'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => AdminReportsPage(isOwner: isOwner))); }),
@@ -797,8 +815,7 @@ class _AdminProfilePageState extends State<AdminProfilePage> {
       avatar.text = (profile['avatar_url'] ?? '').toString();
       if (mounted) setState(() => loading = false);
     } catch (e) {
-      if (mounted) setState(() { error = e.toString(); loading = false; });
-    }
+      if (mounted) setState(() { error = e.toString(); loading = false; });    }
   }
 
   Future<void> _pickPhoto() async {
@@ -1197,8 +1214,7 @@ Future<void> editCreatorInfo(BuildContext context, Map<dynamic,dynamic> old) asy
   final bio = TextEditingController(text: (old['bio'] ?? '').toString());
   final image = TextEditingController(text: (old['imageUrl'] ?? '').toString());
   final email = TextEditingController(text: (old['email'] ?? '').toString());
-  final whatsapp = TextEditingController(text: (old['whatsapp'] ?? '').toString());
-  final extra = TextEditingController(text: (old['extraContact'] ?? '').toString());
+  final whatsapp = TextEditingController(text: (old['whatsapp'] ?? '').toString());  final extra = TextEditingController(text: (old['extraContact'] ?? '').toString());
   final oldSocialRaw = old['socialLinks'];
   final oldSocial = oldSocialRaw is Map ? Map<dynamic, dynamic>.from(oldSocialRaw) : <dynamic, dynamic>{};
   final socialControllers = <String, TextEditingController>{
