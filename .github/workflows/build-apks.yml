@@ -117,7 +117,14 @@ jobs:
           fi
           # Keep the Android namespace, application ID, and generated MainActivity package identical.
           if [ -f user_app/android/app/src/main/kotlin/com/promptgo/safi/MainActivity.kt ]; then
-            grep -q '^package com.promptgo.safi
+            grep -qF 'package com.promptgo.safi' user_app/android/app/src/main/kotlin/com/promptgo/safi/MainActivity.kt
+          elif [ -f user_app/android/app/src/main/java/com/promptgo/safi/MainActivity.java ]; then
+            grep -qF 'package com.promptgo.safi;' user_app/android/app/src/main/java/com/promptgo/safi/MainActivity.java
+          else
+            echo 'PromptGo User MainActivity package does not match com.promptgo.safi'
+            find user_app/android/app/src/main -type f
+            exit 1
+          fi
           rm -rf user_app/test
           cp user/main.dart user_app/lib/main.dart
           cp user/pubspec.yaml user_app/pubspec.yaml
