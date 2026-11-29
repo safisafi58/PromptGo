@@ -35,7 +35,10 @@ class PromptGoAds {
       await MobileAds.instance.initialize();
       unawaited(_loadRewarded());
       _loadInterstitial();
-    } catch (e) { debugPrint('AdMob initialization failed: $e'); }
+    } catch (e) {
+      debugPrint('AdMob initialization failed: $e');
+      _initialized = false;
+    }
   }
 
   Future<void> _loadRewarded() {
@@ -55,6 +58,8 @@ class PromptGoAds {
   }
 
   Future<bool> showRewarded() async {
+    // Rewarded ads initialize only when the user explicitly requests a copy.
+    if (!_initialized) await initialize();
     if (_rewarded == null) {
       await _loadRewarded().timeout(const Duration(seconds: 12), onTimeout: () {});
     }
@@ -85,6 +90,12 @@ class PromptGoAds {
   }
 
   Future<void> onUserClick() async {
+    // Start AdMob lazily after the app is already open; never initialize ads
+    // during the cold-start / splash sequence.
+    if (!_initialized) {
+      unawaited(initialize());
+      return;
+    }
     _clickCount++;
     if (_clickCount < 3) return;
     _clickCount = 0;
@@ -309,9 +320,8 @@ class _PromptGoBootstrapState extends State<PromptGoBootstrap> {
         _ready = true;
         _loading = false;
       });
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) unawaited(PromptGoAds.instance.initialize());
-      });
+      // AdMob is intentionally initialized lazily on the first ad interaction,
+      // not during app startup, to protect Android 8.x cold start.
     } catch (e, stack) {
       debugPrint('PromptGo startup failed: $e');
       debugPrintStack(stackTrace: stack);
