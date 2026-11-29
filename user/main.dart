@@ -86,7 +86,7 @@ class PromptGoAds with WidgetsBindingObserver {
   }
 
   void _loadInterstitial() {
-    if (!Platform.isAndroid) return;
+    if (!enabled || !Platform.isAndroid) return;
     InterstitialAd.load(
       adUnitId: interstitialId,
       request: const AdRequest(),
@@ -101,6 +101,7 @@ class PromptGoAds with WidgetsBindingObserver {
   }
 
   void showInterstitialIfReady() {
+    if (!enabled) return;
     final ad = _interstitial;
     if (ad == null) {
       _loadInterstitial();
@@ -127,7 +128,7 @@ class PromptGoAds with WidgetsBindingObserver {
   }
 
   void _loadRewarded() {
-    if (!Platform.isAndroid) return;
+    if (!enabled || !Platform.isAndroid) return;
     RewardedAd.load(
       adUnitId: rewardedId,
       request: const AdRequest(),
@@ -142,6 +143,7 @@ class PromptGoAds with WidgetsBindingObserver {
   }
 
   void showRewarded({required void Function(RewardItem reward) onEarned}) {
+    if (!enabled) return;
     final ad = _rewarded;
     if (ad == null) {
       _loadRewarded();
@@ -164,7 +166,7 @@ class PromptGoAds with WidgetsBindingObserver {
   }
 
   void _loadAppOpen() {
-    if (!Platform.isAndroid) return;
+    if (!enabled || !Platform.isAndroid) return;
     AppOpenAd.load(
       adUnitId: appOpenId,
       request: const AdRequest(),
