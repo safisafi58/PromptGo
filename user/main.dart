@@ -15,32 +15,26 @@ import 'package:url_launcher/url_launcher.dart';
 
 
 // Google test ad units. Replace with PromptGo's approved AdMob IDs before release.
-class PromptGoAds with WidgetsBindingObserver {
+class PromptGoAds {
   PromptGoAds._();
   static final PromptGoAds instance = PromptGoAds._();
   static const bool enabled = true;
   static const String _rewardedId = 'ca-app-pub-3940256099942544/5224354917';
   static const String _interstitialId = 'ca-app-pub-3940256099942544/1033173712';
-  static const String _appOpenId = 'ca-app-pub-3940256099942544/9257395921';
   RewardedAd? _rewarded;
   InterstitialAd? _interstitial;
-  AppOpenAd? _appOpen;
   Future<void>? _rewardedLoading;
   int _clickCount = 0;
-  bool _wasBackgrounded = false;
-  bool _appOpenShowing = false;
   bool _fullScreenAdShowing = false;
   bool _initialized = false;
 
   Future<void> initialize() async {
     if (_initialized) return;
     _initialized = true;
-    WidgetsBinding.instance.addObserver(this);
     try {
       await MobileAds.instance.initialize();
       unawaited(_loadRewarded());
       _loadInterstitial();
-      _loadAppOpen();
     } catch (e) { debugPrint('AdMob initialization failed: $e'); }
   }
 
@@ -107,46 +101,9 @@ class PromptGoAds with WidgetsBindingObserver {
     await done.future;
   }
 
-  void _loadAppOpen() {
-    if (_appOpen != null) return;
-    AppOpenAd.load(
-      adUnitId: _appOpenId,
-      request: const AdRequest(),
-      adLoadCallback: AppOpenAdLoadCallback(
-        onAdLoaded: (ad) => _appOpen = ad,
-        onAdFailedToLoad: (error) => debugPrint('App-open load failed: $error'),
-      ),
-    );
-  }
-
-  void _showAppOpen() {
-    if (_appOpenShowing || _appOpen == null) { _loadAppOpen(); return; }
-    final ad = _appOpen!;
-    _appOpen = null;
-    _appOpenShowing = true;
-    _fullScreenAdShowing = true;
-    ad.fullScreenContentCallback = FullScreenContentCallback(
-      onAdDismissedFullScreenContent: (ad) { ad.dispose(); _appOpenShowing = false; _fullScreenAdShowing = false; _loadAppOpen(); },
-      onAdFailedToShowFullScreenContent: (ad, error) { debugPrint('App-open show failed: $error'); ad.dispose(); _appOpenShowing = false; _fullScreenAdShowing = false; _loadAppOpen(); },
-    );
-    ad.show();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused && !_fullScreenAdShowing) {
-      _wasBackgrounded = true;
-    } else if (state == AppLifecycleState.resumed && _wasBackgrounded) {
-      _wasBackgrounded = false;
-      _showAppOpen();
-    }
-  }
-
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
     _rewarded?.dispose();
     _interstitial?.dispose();
-    _appOpen?.dispose();
   }
 }
 
@@ -1274,7 +1231,7 @@ class PrivacyPolicyPage extends StatelessWidget {
       const Text('Effective date: November 4, 2026'),
       _section('1. About PromptGo', 'PromptGo is an online AI prompt library. You can browse prompt posts, save favorites on your device, receive optional new-post notifications, and view creator information. PromptGo does not require you to create an account.'),
       _section('2. Information and data', 'Favorites, selected language, theme, and accent-color preferences are stored locally on your device. When notifications are enabled, Push notification services may process device registration data so that new-post notifications can be delivered. Firebase services may also process technical connection, delivery, and diagnostic information needed to operate the database and notifications. PromptGo does not ask for your precise location, contacts, photos, or microphone access for ordinary browsing.'),
-      _section('3. How data is used', 'Data is used to display prompt content and creator details from Firebase Realtime Database, check whether an app update is required, remember your local preferences, deliver notifications if you allow them, and request and display Google AdMob advertisements. PromptGo displays advertisements provided by Google AdMob, including banner, interstitial, rewarded, and app-open ads. Google may process device identifiers, IP address, ad interactions, and related technical information to deliver, measure, and protect advertising.'),
+      _section('3. How data is used', 'Data is used to display prompt content and creator details from Firebase Realtime Database, check whether an app update is required, remember your local preferences, deliver notifications if you allow them, and request and display Google AdMob advertisements. PromptGo displays advertisements provided by Google AdMob, including interstitial and rewarded ads. Google may process device identifiers, IP address, ad interactions, and related technical information to deliver, measure, and protect advertising.'),
       _section('4. Service providers and sharing', 'PromptGo uses Firebase Realtime Database and Google Mobile Ads (AdMob) to display advertising. Google may use information collected by its advertising services in accordance with Google\'s advertising and privacy policies. Advertising personalization and consent choices may depend on your region and device settings. These services are provided by Google and process information under Google and Firebase terms and privacy documentation. PromptGo does not sell personal information. If you tap an email, WhatsApp, website, or social-media link, your device opens that third-party service; that service then handles your information under its own privacy policy. Prompt images may be hosted on external websites and are retrieved from those hosts when displayed.'),
       _section('5. Retention and deletion', 'Favorites and preferences remain on your device until you clear the app data or uninstall PromptGo. Notification delivery data is handled by Firebase according to its service operation and retention rules. PromptGo does not maintain a user account in the app. For questions or requests concerning information handled by the developer, contact the email address below.'),
       _section('6. Security', 'PromptGo uses HTTPS connections for supported online services. No internet transmission or storage system can be guaranteed to be completely secure, but access to the app database and administrative tools is restricted by the project security configuration.'),
