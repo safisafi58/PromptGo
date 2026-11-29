@@ -92,7 +92,7 @@ jobs:
                               <data android:scheme="com.promptgo.admin" android:host="login-callback" />
                           </intent-filter>
               """
-              pattern = r'(<activity\\b(?=[^>]*android:name="\\.MainActivity")[\\s\\S]*?)(</activity>)'
+              pattern = r'(<activity\b(?=[^>]*android:name="\.MainActivity")[\s\S]*?)(</activity>)'
               content, count = re.subn(pattern, lambda m: m.group(1) + deep_link + m.group(2), content, count=1)
               if count != 1:
                   raise SystemExit("Could not find Flutter MainActivity to add invitation deep link")
