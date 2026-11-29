@@ -937,7 +937,7 @@ class _AdminReportsPageState extends State<AdminReportsPage> {
         const SizedBox(height: 12),
         TextField(controller: message, minLines: 5, maxLines: 10, decoration: const InputDecoration(labelText: 'Describe the problem')),
         const SizedBox(height: 18),
-        FilledButton.icon(onPressed: busy || subject.text.trim().isEmpty || message.text.trim().isEmpty ? null : _submit,
+        FilledButton.icon(onPressed: busy ? null : _submit,
           icon: const Icon(Icons.send_outlined), label: Text(busy ? 'Sending...' : 'Send report')),
       ]),
     );
@@ -1483,8 +1483,8 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
           Card(child: Padding(padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             ListTile(contentPadding: EdgeInsets.zero, leading: CircleAvatar(backgroundImage: (admin['avatar_url'] ?? '').toString().startsWith('http') ? NetworkImage(admin['avatar_url'].toString()) : null, child: (admin['avatar_url'] ?? '').toString().isEmpty ? Icon(admin['is_active'] == true ? Icons.admin_panel_settings_outlined : Icons.person_off_outlined) : null), title: Row(children: [Expanded(child: Text('${admin['first_name'] ?? ''} ${admin['last_name'] ?? ''}'.trim().isEmpty ? (admin['email'] ?? '').toString() : '${admin['first_name'] ?? ''} ${admin['last_name'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w800))), if (admin['is_verified'] == true) const Padding(padding: EdgeInsets.only(left: 5), child: Icon(Icons.verified, color: Color(0xff1687ff), size: 19))]), subtitle: Text('${admin['email'] ?? ''} • Created: ${admin['created_at'] ?? '—'}'), trailing: PopupMenuButton<String>(onSelected: (v) { if (v == 'delete') _removeAdmin((admin['email'] ?? '').toString()); if (v == 'profile') Navigator.push(context, MaterialPageRoute(builder: (_) => AdminProfilePage(isOwner: true, targetUserId: admin['user_id'], initialProfile: admin))); }, itemBuilder: (_) => const [PopupMenuItem(value: 'profile', child: Text('Edit profile')), PopupMenuItem(value: 'delete', child: Text('Delete account'))])),
             SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Admin access'), subtitle: Text(admin['is_active'] == true ? 'Active' : 'Deactivated'), value: admin['is_active'] == true, onChanged: (v) => _setAdminFlag((admin['email'] ?? '').toString(), 'set_admin_active', v)),
-            SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Email verified'), subtitle: Text(admin['email_verified'] == true ? 'Verified' : 'Not verified'), value: admin['email_verified'] == true, onChanged: (v) => _setAdminFlag((admin['email'] ?? '').toString(), 'set_admin_verified', v)),
-            SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Blue verified tick'), subtitle: Text(admin['is_verified'] == true ? 'Blue tick visible beside name' : 'No blue tick'), value: admin['is_verified'] == true, onChanged: (v) => _setAdminFlag((admin['email'] ?? '').toString(), 'set_admin_verified', v)),
+            SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Email verified'), subtitle: Text(admin['email_verified'] == true ? 'Verified' : 'Not verified'), value: admin['email_verified'] == true, onChanged: (v) => _setAdminFlag((admin['email'] ?? '').toString(), 'set_admin_email_verified', v)),
+            SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Blue verified tick'), subtitle: Text(admin['is_verified'] == true ? 'Blue tick visible beside name' : 'No blue tick'), value: admin['is_verified'] == true, onChanged: (v) => _setAdminFlag((admin['email'] ?? '').toString(), 'set_admin_blue_tick', v)),
           ]))),
       ]),
   );
