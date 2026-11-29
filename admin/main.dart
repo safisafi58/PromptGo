@@ -478,11 +478,20 @@ class _AdminHomeState extends State<AdminHome> {
             final profileName = [firstName, lastName].where((part) => part.isNotEmpty).join(' ');
             final displayName = profileName.isNotEmpty ? profileName : (fallbackName.isNotEmpty ? fallbackName : 'Admin Profile');
             final profileEmail = (profile['email'] ?? Supabase.instance.client.auth.currentUser?.email ?? 'Admin account').toString();
+            final avatarUrl = (profile['avatar_url'] ?? '').toString().trim();
+            final isVerified = profile['is_verified'] == true;
             return UserAccountsDrawerHeader(
               margin: EdgeInsets.zero,
-              accountName: Text(displayName, style: const TextStyle(fontWeight: FontWeight.w900)),
+              accountName: Row(mainAxisSize: MainAxisSize.min, children: [
+                Flexible(child: Text(displayName, style: const TextStyle(fontWeight: FontWeight.w900), overflow: TextOverflow.ellipsis)),
+                if (isVerified) const Padding(padding: EdgeInsets.only(left: 5), child: Icon(Icons.verified, color: Color(0xff1687ff), size: 19)),
+              ]),
               accountEmail: Text(profileEmail),
-              currentAccountPicture: const CircleAvatar(child: Icon(Icons.admin_panel_settings_rounded, size: 30)),
+              currentAccountPicture: CircleAvatar(
+                backgroundColor: Colors.white,
+                backgroundImage: avatarUrl.startsWith('http') ? NetworkImage(avatarUrl) : null,
+                child: avatarUrl.isEmpty ? const Icon(Icons.admin_panel_settings_rounded, size: 30) : null,
+              ),
             );
           },
         ),
@@ -586,7 +595,7 @@ class _AdminHomeState extends State<AdminHome> {
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          trailing: isOwner ? PopupMenuButton<String>(
+                          trailing: (isOwner || ((post['data'] as Map)['createdByUid'] ?? '') == (Supabase.instance.client.auth.currentUser?.id ?? '')) ? PopupMenuButton<String>(
                             tooltip: 'Manage post',
                             onSelected: (value) {
                               final id = post['id'].toString();
@@ -1161,7 +1170,7 @@ class AdminShortPromptsPage extends StatelessWidget {
     return ListView.builder(padding:const EdgeInsets.fromLTRB(14,12,14,90),itemCount:entries.length,itemBuilder:(context,i){
      final e=entries[i];final id=e.key.toString();final d=Map<dynamic,dynamic>.from(e.value as Map);
      return Card(child:ListTile(leading:const CircleAvatar(child:Icon(Icons.short_text_rounded)),title:Text((d['title']??'Untitled').toString(),style:const TextStyle(fontWeight:FontWeight.w800)),subtitle:Text('${(d['content']??'').toString()}${isOwner && (d['createdByEmail']??'').toString().isNotEmpty ? '\nPosted by: ${d['createdByName'] ?? d['createdByEmail']}' : ''}',maxLines:3,overflow:TextOverflow.ellipsis),
-      trailing:isOwner ? PopupMenuButton<String>(onSelected:(v){if(v=='edit')_edit(context,ref,id:id,old:d);if(v=='delete')_delete(context,ref,id);},itemBuilder:(_)=>const [PopupMenuItem(value:'edit',child:Text('Edit')),PopupMenuItem(value:'delete',child:Text('Delete'))]) : null));
+      trailing:(isOwner || (d['createdByUid'] ?? '') == (Supabase.instance.client.auth.currentUser?.id ?? '')) ? PopupMenuButton<String>(onSelected:(v){if(v=='edit')_edit(context,ref,id:id,old:d);if(v=='delete')_delete(context,ref,id);},itemBuilder:(_)=>const [PopupMenuItem(value:'edit',child:Text('Edit')),PopupMenuItem(value:'delete',child:Text('Delete'))]) : null));
     });
    }));
  }
