@@ -20,6 +20,26 @@ const supabaseUrl = 'https://evaammherpizsntcbzbf.supabase.co';
 const supabasePublishableKey = 'sb_publishable_ZYPPNKKdKoi2-_gMiIl-cw_nJ87SQCZ';
 const adminEmail = 'noorrahmansayede07@gmail.com';
 
+Map<String, Object> currentAdminAttribution() {
+  final user = Supabase.instance.client.auth.currentUser;
+  final metadata = user?.userMetadata ?? const <String, dynamic>{};
+  final name = (metadata['full_name'] ?? metadata['name'] ?? metadata['display_name'] ?? '').toString().trim();
+  return {
+    'createdByUid': user?.id ?? '',
+    'createdByEmail': user?.email ?? '',
+    'createdByName': name.isEmpty ? (user?.email ?? 'Unknown admin') : name,
+  };
+}
+
+String postCreatorLabel(Map<dynamic, dynamic> data) {
+  final name = (data['createdByName'] ?? '').toString().trim();
+  final email = (data['createdByEmail'] ?? '').toString().trim();
+  if (name.isEmpty && email.isEmpty) return 'Creator: Unknown (legacy post)';
+  if (name.isEmpty) return 'Creator: $email';
+  if (email.isEmpty || name == email) return 'Creator: $name';
+  return 'Creator: $name • $email';
+}
+
 const creatorSocialPlatforms = <String>['facebook', 'instagram', 'telegram', 'tiktok', 'youtube', 'x', 'linkedin', 'website'];
 
 const promptCategories = <String>[
@@ -437,7 +457,7 @@ class AdminHome extends StatelessWidget {
         ),
         ListTile(leading: const Icon(Icons.person_outline), title: const Text('Admin profile'), subtitle: Text('UID: ${Supabase.instance.client.auth.currentUser?.id ?? 'Unavailable'}')),
         if (isOwner) ListTile(leading: const Icon(Icons.admin_panel_settings_outlined), title: const Text('Manage Admins'), subtitle: const Text('Only the primary admin can add or remove admins'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminAccountsPage())); }),
-        ListTile(leading: const Icon(Icons.short_text_rounded), title: const Text('Short Prompts'), subtitle: const Text('Manage short title-and-prompt cards'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminShortPromptsPage())); }),
+        ListTile(leading: const Icon(Icons.short_text_rounded), title: const Text('Short Prompts'), subtitle: const Text('Manage short title-and-prompt cards'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => AdminShortPromptsPage(isOwner: isOwner))); }),
         ListTile(leading: const Icon(Icons.campaign_outlined), title: const Text('Advertisements'), subtitle: const Text('Create, schedule, edit or remove ads'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminAdsPage())); }),
         ListTile(leading: const Icon(Icons.manage_accounts_outlined), title: const Text('App information & creator'), subtitle: const Text('Edit creator details and contacts'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminManagementPage())); }),
         ListTile(leading: const Icon(Icons.telegram), title: const Text('Add Telegram post'), subtitle: const Text('Import image and text from a public channel'), onTap: () { Navigator.pop(context); addTelegramPrompt(context, ref); }),
@@ -834,7 +854,7 @@ class AdminShortPromptsPage extends StatelessWidget {
     TextButton(onPressed:uploading?null:()=>Navigator.pop(ctx),child:const Text('Cancel')),
     FilledButton(onPressed:uploading?null:() async {
      if(!key.currentState!.validate()) return;
-     final data=<String,Object>{'title':title.text.trim(),'content':content.text.trim(),'createdAt':old?['createdAt']??ServerValue.timestamp,'updatedAt':ServerValue.timestamp};
+     final data=<String,Object>{'title':title.text.trim(),'content':content.text.trim(),'createdAt':old?['createdAt']??ServerValue.timestamp,'updatedAt':ServerValue.timestamp, if(id==null)...currentAdminAttribution()};
      if(image.text.trim().isNotEmpty)data['imageUrl']=image.text.trim();
      try { if(id==null){await ref.push().set(data);}else{await ref.child(id).update(data);} if(ctx.mounted)Navigator.pop(ctx); }
      catch(e){if(ctx.mounted)ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content:Text('Save failed: $e')));}
@@ -858,7 +878,7 @@ class AdminShortPromptsPage extends StatelessWidget {
     final entries=raw.entries.where((e)=>e.value is Map).toList();
     return ListView.builder(padding:const EdgeInsets.fromLTRB(14,12,14,90),itemCount:entries.length,itemBuilder:(context,i){
      final e=entries[i];final id=e.key.toString();final d=Map<dynamic,dynamic>.from(e.value as Map);
-     return Card(child:ListTile(leading:const CircleAvatar(child:Icon(Icons.short_text_rounded)),title:Text((d['title']??'Untitled').toString(),style:const TextStyle(fontWeight:FontWeight.w800)),subtitle:Text((d['content']??'').toString(),maxLines:2,overflow:TextOverflow.ellipsis),
+     return Card(child:ListTile(leading:const CircleAvatar(child:Icon(Icons.short_text_rounded)),title:Text((d['title']??'Untitled').toString(),style:const TextStyle(fontWeight:FontWeight.w800)),subtitle:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text((d['content']??'').toString(),maxLines:2,overflow:TextOverflow.ellipsis),if(isOwner)Text(postCreatorLabel(d),maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:11,color:Theme.of(context).colorScheme.primary,fontWeight:FontWeight.w700))]),
       trailing:PopupMenuButton<String>(onSelected:(v){if(v=='edit')_edit(context,ref,id:id,old:d);if(v=='delete')_delete(context,ref,id);},itemBuilder:(_)=>const [PopupMenuItem(value:'edit',child:Text('Edit')),PopupMenuItem(value:'delete',child:Text('Delete'))])));
     });
    }));
