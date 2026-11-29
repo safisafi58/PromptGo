@@ -1,3 +1,4 @@
+# Build trigger: verify Admin and User Android packages.
 name: Build PromptGo APKs and AABs
 # Builds separate Admin and User APK and Play Store AAB packages.
 
