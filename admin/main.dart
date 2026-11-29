@@ -1,9 +1,7 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show Supabase, AuthState, AuthException, Session;
 import 'package:firebase_database/firebase_database.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:image_picker/image_picker.dart';
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:html/parser.dart' as html_parser;
@@ -764,9 +762,10 @@ class AdminShortPromptsPage extends StatelessWidget {
       if(picked==null)return;
       setDialog(()=>uploading=true);
       try {
-       final fileRef=FirebaseStorage.instance.ref('shortPrompts/${DateTime.now().millisecondsSinceEpoch}.jpg');
-       await fileRef.putFile(File(picked.path));
-       image.text=await fileRef.getDownloadURL();
+       final storagePath='shortPrompts/${DateTime.now().millisecondsSinceEpoch}.jpg';
+       final storage=Supabase.instance.client.storage.from('promptgo-media');
+       await storage.uploadBinary(storagePath, await picked.readAsBytes(), fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: true));
+       image.text=storage.getPublicUrl(storagePath);
       } catch(e) {
        if(ctx.mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Image upload failed: $e')));
       } finally { if(ctx.mounted)setDialog(()=>uploading=false); }
@@ -889,9 +888,10 @@ Future<void> editCreatorInfo(BuildContext context, Map<dynamic,dynamic> old) asy
           if (picked == null) return;
           setDialog(() => uploading = true);
           try {
-            final fileRef = FirebaseStorage.instance.ref('creator/profile_${DateTime.now().millisecondsSinceEpoch}.jpg');
-            await fileRef.putFile(File(picked.path));
-            image.text = await fileRef.getDownloadURL();
+            final storagePath = 'creator/profile_${DateTime.now().millisecondsSinceEpoch}.jpg';
+            final storage = Supabase.instance.client.storage.from('promptgo-media');
+            await storage.uploadBinary(storagePath, await picked.readAsBytes(), fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: true));
+            image.text = storage.getPublicUrl(storagePath);
           } catch (e) {
             if (ctx.mounted) ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text('Image upload failed: $e')));
           } finally {
