@@ -3,6 +3,8 @@ name: Build PromptGo APKs and AABs
 # Builds separate Admin and User APK and Play Store AAB packages.
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
