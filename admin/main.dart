@@ -430,7 +430,7 @@ class AdminHome extends StatefulWidget {
 class _AdminHomeState extends State<AdminHome> {
   bool get isOwner => widget.isOwner;
 
-  late final Future<Map<String, dynamic>> _drawerProfileFuture;
+  late Future<Map<String, dynamic>> _drawerProfileFuture;
 
   @override
   void initState() {
@@ -495,7 +495,7 @@ class _AdminHomeState extends State<AdminHome> {
             );
           },
         ),
-        ListTile(leading: const Icon(Icons.person_outline), title: const Text('Admin profile'), subtitle: const Text('Edit your personal details'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => AdminProfilePage(isOwner: isOwner))); }),
+        ListTile(leading: const Icon(Icons.person_outline), title: const Text('Admin profile'), subtitle: const Text('Edit your personal details'), onTap: () async { Navigator.pop(context); await Navigator.push(context, MaterialPageRoute(builder: (_) => AdminProfilePage(isOwner: isOwner))); if (!mounted) return; setState(() { _drawerProfileFuture = AdminApi.call('get_my_profile').then((data) { final raw = data['profile']; return raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{}; }); }); }),
         ListTile(leading: const Icon(Icons.report_problem_outlined), title: Text(isOwner ? 'Admin reports' : 'Report a problem'), subtitle: Text(isOwner ? 'View reports from secondary admins' : 'Send a report to the primary admin'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => AdminReportsPage(isOwner: isOwner))); }),
         if (isOwner) ListTile(leading: const Icon(Icons.admin_panel_settings_outlined), title: const Text('Manage Admins'), subtitle: const Text('Only the primary admin can add or remove admins'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminAccountsPage())); }),
         ListTile(leading: const Icon(Icons.short_text_rounded), title: const Text('Short Prompts'), subtitle: const Text('Manage short title-and-prompt cards'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => AdminShortPromptsPage(isOwner: isOwner))); }),
