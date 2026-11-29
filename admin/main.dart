@@ -308,6 +308,7 @@ class _AdminAdsPageState extends State<AdminAdsPage> {
     DateTime start = DateTime.fromMillisecondsSinceEpoch(old?['startAt'] is num ? (old!['startAt'] as num).toInt() : DateTime.now().millisecondsSinceEpoch);
     DateTime end = DateTime.fromMillisecondsSinceEpoch(old?['endAt'] is num ? (old!['endAt'] as num).toInt() : DateTime.now().add(const Duration(days: 7)).millisecondsSinceEpoch);
     bool enabled = old?['enabled'] != false;
+    bool uploadingImage = false;
     String? error;
     String fmt(DateTime d) => '${d.year.toString().padLeft(4,'0')}-${d.month.toString().padLeft(2,'0')}-${d.day.toString().padLeft(2,'0')}  ${d.hour.toString().padLeft(2,'0')}:${d.minute.toString().padLeft(2,'0')}';
     await showDialog<void>(context: context, builder: (dialogContext) => StatefulBuilder(builder: (context, setDialogState) => AlertDialog(
@@ -315,7 +316,32 @@ class _AdminAdsPageState extends State<AdminAdsPage> {
       content: SizedBox(width: 460, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
         TextField(controller: title, decoration: const InputDecoration(labelText: 'Ad title (optional)', prefixIcon: Icon(Icons.title))),
         const SizedBox(height: 10),
-        TextField(controller: image, keyboardType: TextInputType.url, decoration: const InputDecoration(labelText: 'Image URL *', prefixIcon: Icon(Icons.image_outlined))),
+        TextField(controller: image, keyboardType: TextInputType.url, decoration: const InputDecoration(labelText: 'Image URL (or choose from gallery)', prefixIcon: Icon(Icons.image_outlined))),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: uploadingImage ? null : () async {
+            final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 82, maxWidth: 1600);
+            if (picked == null) return;
+            setDialogState(() => uploadingImage = true);
+            try {
+              final storagePath = 'ads/${DateTime.now().millisecondsSinceEpoch}.jpg';
+              final storage = Supabase.instance.client.storage.from('promptgo-media');
+              await storage.uploadBinary(storagePath, await picked.readAsBytes(), fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: true));
+              image.text = storage.getPublicUrl(storagePath);
+              if (dialogContext.mounted) setDialogState(() {});
+            } catch (e) {
+              if (dialogContext.mounted) setDialogState(() => error = 'Supabase image upload failed: $e');
+            } finally {
+              if (dialogContext.mounted) setDialogState(() => uploadingImage = false);
+            }
+          },
+          icon: uploadingImage ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.photo_library_outlined),
+          label: Text(uploadingImage ? 'Uploading to Supabase...' : 'Choose image from gallery'),
+        ),
+        if (image.text.trim().startsWith('http')) ...[
+          const SizedBox(height: 8),
+          ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.network(image.text.trim(), height: 110, width: double.infinity, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+        ],
         const SizedBox(height: 10),
         TextField(controller: description, maxLines: 2, decoration: const InputDecoration(labelText: 'Description (optional)')),
         const SizedBox(height: 10),
@@ -329,8 +355,8 @@ class _AdminAdsPageState extends State<AdminAdsPage> {
         if (error != null) Align(alignment: Alignment.centerLeft, child: Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
       ]))),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
-        FilledButton.icon(onPressed: () async {
+        TextButton(onPressed: uploadingImage ? null : () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+        FilledButton.icon(onPressed: uploadingImage ? null : () async {
           final imageUri = Uri.tryParse(image.text.trim());
           final linkUri = Uri.tryParse(buttonUrl.text.trim());
           if (imageUri == null || !imageUri.hasScheme || !['http','https'].contains(imageUri.scheme) || linkUri == null || !linkUri.hasScheme || !['http','https'].contains(linkUri.scheme) || buttonText.text.trim().isEmpty) {
