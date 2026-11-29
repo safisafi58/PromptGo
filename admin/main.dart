@@ -1,5 +1,5 @@
 import 'package:firebase_core/firebase_core.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show Supabase, AuthState, AuthException;
+import 'package:supabase_flutter/supabase_flutter.dart' show Supabase, AuthState, AuthException, Session;
 import 'package:firebase_database/firebase_database.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:image_picker/image_picker.dart';
@@ -224,8 +224,12 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
 
   Future<void> submit() async {
     final enteredEmail = email.text.trim().toLowerCase();
-    if (enteredEmail != adminEmail) {
-      setState(() => error = 'Only the authorized PromptGo admin email can access this panel.');
+    if (creating && enteredEmail != adminEmail) {
+      setState(() => error = 'Only the primary admin email can create the first owner account.');
+      return;
+    }
+    if (enteredEmail.isEmpty || !enteredEmail.contains('@')) {
+      setState(() => error = 'Enter a valid email address.');
       return;
     }
     if (password.text.isEmpty) {
@@ -253,8 +257,8 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
 
   Future<void> resetPassword() async {
     final enteredEmail = email.text.trim().toLowerCase();
-    if (enteredEmail != adminEmail) {
-      setState(() => error = 'Enter the authorized admin email first.');
+    if (enteredEmail.isEmpty || !enteredEmail.contains('@')) {
+      setState(() => error = 'Enter your admin email first.');
       return;
     }
     try {
