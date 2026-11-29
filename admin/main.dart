@@ -207,7 +207,7 @@ class AdminLoginPage extends StatefulWidget {
 class _AdminLoginPageState extends State<AdminLoginPage> {
   final email = TextEditingController(text: adminEmail);
   final password = TextEditingController();
-  bool creating = false, busy = false, hidePassword = true;
+  bool busy = false, hidePassword = true;
   String? error;
   @override
   void dispose() { email.dispose(); password.dispose(); super.dispose(); }
@@ -224,10 +224,6 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
 
   Future<void> submit() async {
     final enteredEmail = email.text.trim().toLowerCase();
-    if (creating && enteredEmail != adminEmail) {
-      setState(() => error = 'Only the primary admin email can create the first owner account.');
-      return;
-    }
     if (enteredEmail.isEmpty || !enteredEmail.contains('@')) {
       setState(() => error = 'Enter a valid email address.');
       return;
@@ -238,14 +234,7 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
     }
     setState(() { busy = true; error = null; });
     try {
-      if (creating) {
-        final response = await Supabase.instance.client.auth.signUp(email: enteredEmail, password: password.text);
-        if (response.session == null && mounted) {
-          setState(() => error = 'Account created. Confirm the email from your inbox, then sign in.');
-        }
-      } else {
-        await Supabase.instance.client.auth.signInWithPassword(email: enteredEmail, password: password.text);
-      }
+      await Supabase.instance.client.auth.signInWithPassword(email: enteredEmail, password: password.text);
     } on AuthException catch (e) {
       if (mounted) setState(() => error = readableError(e));
     } catch (e) {
@@ -278,18 +267,17 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
         children: [
           Icon(Icons.admin_panel_settings_rounded, size: 68, color: Theme.of(context).colorScheme.primary),
           const SizedBox(height: 18),
-          Text(creating ? 'Create Admin Account' : 'Admin Sign In', textAlign: TextAlign.center, style: const TextStyle(fontSize: 27, fontWeight: FontWeight.w900)),
+          const Text('Admin Sign In', textAlign: TextAlign.center, style: TextStyle(fontSize: 27, fontWeight: FontWeight.w900)),
           const SizedBox(height: 8),
-          Text(creating ? 'Create the authorized PromptGo administrator account.' : 'Sign in to manage your prompt library.', textAlign: TextAlign.center),
+          const Text('Sign in to manage your prompt library.', textAlign: TextAlign.center),
           const SizedBox(height: 28),
           TextField(controller: email, keyboardType: TextInputType.emailAddress, autocorrect: false, decoration: const InputDecoration(labelText: 'Admin email address', prefixIcon: Icon(Icons.email_outlined), border: OutlineInputBorder())),
           const SizedBox(height: 14),
           TextField(controller: password, obscureText: hidePassword, decoration: InputDecoration(labelText: 'Password', prefixIcon: const Icon(Icons.lock_outline), border: const OutlineInputBorder(), suffixIcon: IconButton(onPressed: () => setState(() => hidePassword = !hidePassword), icon: Icon(hidePassword ? Icons.visibility : Icons.visibility_off)))),
           if (error != null) Padding(padding: const EdgeInsets.only(top: 14), child: Text(error!, style: const TextStyle(color: Colors.red, fontWeight: FontWeight.w600))),
           const SizedBox(height: 18),
-          FilledButton(onPressed: busy ? null : submit, child: busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : Text(creating ? 'Create account' : 'Sign in')),
+          FilledButton(onPressed: busy ? null : submit, child: busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Sign in')),
           if (!creating) TextButton(onPressed: busy ? null : resetPassword, child: const Text('Forgot password?')),
-          TextButton(onPressed: busy ? null : () => setState(() { creating = !creating; error = null; }), child: Text(creating ? 'Already have an account? Sign in' : 'First time? Create admin account')),
           const SizedBox(height: 8),
           const Text('Secure sign-in powered by Supabase Auth.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12)),
         ],
