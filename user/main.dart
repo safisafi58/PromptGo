@@ -415,17 +415,141 @@ const promptCategories = <String>[
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(options: firebaseOptions);
-  final prefs = await SharedPreferences.getInstance();
-  final savedTheme = prefs.getString('promptgo_theme') ?? 'system';
-  promptGoLanguage.value = prefs.getString('promptgo_language') ?? 'English';
-  promptGoThemeMode.value = savedTheme == 'dark' ? ThemeMode.dark : savedTheme == 'light' ? ThemeMode.light : ThemeMode.system;
-  final savedAccent = prefs.getInt('promptgo_accent');
-  if (savedAccent != null) promptGoAccent.value = Color(savedAccent);
-  runApp(const PromptGoUser());
-  WidgetsBinding.instance.addPostFrameCallback((_) {
-    unawaited(PromptGoAds.instance.initialize());
-  });
+  runApp(const PromptGoBootstrap());
+}
+
+class PromptGoBootstrap extends StatefulWidget {
+  const PromptGoBootstrap({super.key});
+
+  @override
+  State<PromptGoBootstrap> createState() => _PromptGoBootstrapState();
+}
+
+class _PromptGoBootstrapState extends State<PromptGoBootstrap> {
+  bool _loading = true;
+  bool _ready = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _initialize();
+  }
+
+  Future<void> _initialize() async {
+    if (mounted) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
+    try {
+      if (Firebase.apps.isEmpty) {
+        await Firebase.initializeApp(options: firebaseOptions);
+      }
+
+      SharedPreferences? prefs;
+      try {
+        prefs = await SharedPreferences.getInstance();
+      } catch (e, stack) {
+        debugPrint('PromptGo preferences initialization failed: $e');
+        debugPrintStack(stackTrace: stack);
+      }
+
+      final savedTheme = prefs?.getString('promptgo_theme') ?? 'system';
+      promptGoLanguage.value = prefs?.getString('promptgo_language') ?? 'English';
+      promptGoThemeMode.value = savedTheme == 'dark'
+          ? ThemeMode.dark
+          : savedTheme == 'light'
+              ? ThemeMode.light
+              : ThemeMode.system;
+      final savedAccent = prefs?.getInt('promptgo_accent');
+      if (savedAccent != null) promptGoAccent.value = Color(savedAccent);
+
+      if (!mounted) return;
+      setState(() {
+        _ready = true;
+        _loading = false;
+      });
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(PromptGoAds.instance.initialize());
+      });
+    } catch (e, stack) {
+      debugPrint('PromptGo startup failed: $e');
+      debugPrintStack(stackTrace: stack);
+      if (!mounted) return;
+      setState(() {
+        _error = e.toString();
+        _loading = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_ready) return const PromptGoUser();
+
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: Scaffold(
+        backgroundColor: const Color(0xfff2f1fb),
+        body: SafeArea(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.auto_awesome_rounded,
+                            size: 52, color: Color(0xff6750a4)),
+                        const SizedBox(height: 16),
+                        const Text(
+                          'PromptGo',
+                          style: TextStyle(
+                              fontSize: 24, fontWeight: FontWeight.bold),
+                        ),
+                        const SizedBox(height: 12),
+                        if (_loading) ...[
+                          const CircularProgressIndicator(),
+                          const SizedBox(height: 12),
+                          const Text('Starting app…'),
+                        ] else ...[
+                          const Text(
+                            'The app could not connect to its startup services. Check your internet connection and try again.',
+                            textAlign: TextAlign.center,
+                          ),
+                          if (_error != null) ...[
+                            const SizedBox(height: 12),
+                            SelectableText(
+                              _error!,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                  fontSize: 12, color: Colors.red),
+                            ),
+                          ],
+                          const SizedBox(height: 18),
+                          FilledButton.icon(
+                            onPressed: _initialize,
+                            icon: const Icon(Icons.refresh),
+                            label: const Text('Try again'),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 
