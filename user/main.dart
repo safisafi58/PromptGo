@@ -28,6 +28,17 @@ class PromptGoBannerAd extends StatelessWidget {
   Widget build(BuildContext context) => const SizedBox.shrink();
 }
 
+
+Future<SharedPreferences?> _safePromptGoPreferences() async {
+  try {
+    return await SharedPreferences.getInstance();
+  } catch (e, stack) {
+    debugPrint('PromptGo local preferences unavailable: $e');
+    debugPrintStack(stackTrace: stack);
+    return null;
+  }
+}
+
 final ValueNotifier<ThemeMode> promptGoThemeMode = ValueNotifier<ThemeMode>(ThemeMode.system);
 final ValueNotifier<Color> promptGoAccent = ValueNotifier<Color>(const Color(0xff6750a4));
 
@@ -463,14 +474,22 @@ class _PromptLibraryState extends State<PromptLibrary> {
     });
   }
   Future<void> _loadFavorites() async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await _safePromptGoPreferences();
+    if (!mounted || prefs == null) return;
+    final saved = prefs.getStringList('promptgo_favorites') ?? <String>[];
     if (!mounted) return;
-    setState(() => favoriteIds.addAll(prefs.getStringList('promptgo_favorites') ?? []));
+    setState(() => favoriteIds.addAll(saved));
   }
   Future<void> _toggleFavorite(String id) async {
+    if (!mounted) return;
     setState(() { if (!favoriteIds.add(id)) favoriteIds.remove(id); });
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setStringList('promptgo_favorites', favoriteIds.toList());
+    final prefs = await _safePromptGoPreferences();
+    if (prefs == null || !mounted) return;
+    try {
+      await prefs.setStringList('promptgo_favorites', favoriteIds.toList());
+    } catch (e) {
+      debugPrint('PromptGo could not save favorites: $e');
+    }
   }
   @override
   void dispose() {
@@ -1051,8 +1070,8 @@ class SettingsPage extends StatelessWidget {
             onChanged: (value) async {
               if (value == null) return;
               promptGoLanguage.value = value;
-              final prefs = await SharedPreferences.getInstance();
-              await prefs.setString('promptgo_language', value);
+              final prefs = await _safePromptGoPreferences();
+              if (prefs != null) await prefs.setString('promptgo_language', value);
             },
           ),
           const SizedBox(height: 26),
@@ -1070,8 +1089,8 @@ class SettingsPage extends StatelessWidget {
             onChanged: (value) async {
               if (value == null) return;
               promptGoThemeMode.value = value;
-              final prefs = await SharedPreferences.getInstance();
-              await prefs.setString('promptgo_theme', value.name);
+              final prefs = await _safePromptGoPreferences();
+              if (prefs != null) await prefs.setString('promptgo_theme', value.name);
             },
           ),
           const SizedBox(height: 26),
@@ -1092,8 +1111,8 @@ class SettingsPage extends StatelessWidget {
             onChanged: (value) async {
               if (value == null) return;
               promptGoAccent.value = Color(value);
-              final prefs = await SharedPreferences.getInstance();
-              await prefs.setInt('promptgo_accent', value);
+              final prefs = await _safePromptGoPreferences();
+              if (prefs != null) await prefs.setInt('promptgo_accent', value);
             },
           ),
           const SizedBox(height: 24),
