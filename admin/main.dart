@@ -141,14 +141,61 @@ class _AdminSplashState extends State<AdminSplash> with SingleTickerProviderStat
 
 class AdminGate extends StatelessWidget {
   const AdminGate({super.key});
+
+  Future<Map<String, dynamic>> _checkAccess(Session session) async {
+    final response = await Supabase.instance.client.functions.invoke(
+      'promptgo-admin',
+      body: {'action': 'check_access'},
+      headers: {'Authorization': 'Bearer ${session.accessToken}'},
+    );
+    final data = response.data;
+    if (data is Map) return Map<String, dynamic>.from(data);
+    return {'ok': false, 'error': 'Unexpected access response.'};
+  }
+
   @override
   Widget build(BuildContext context) => StreamBuilder<AuthState>(
     stream: Supabase.instance.client.auth.onAuthStateChange,
     builder: (context, snapshot) {
-      if (snapshot.connectionState == ConnectionState.waiting) return const Scaffold(body: Center(child: CircularProgressIndicator()));
-      final user = snapshot.data?.session?.user ?? Supabase.instance.client.auth.currentUser;
-      return user == null || user.email?.toLowerCase() != adminEmail ? const AdminLoginPage() : const AdminHome();
+      final session = snapshot.data?.session ?? Supabase.instance.client.auth.currentSession;
+      if (session == null) return const AdminLoginPage();
+      return FutureBuilder<Map<String, dynamic>>(
+        future: _checkAccess(session),
+        builder: (context, access) {
+          if (access.connectionState != ConnectionState.done) {
+            return const Scaffold(body: Center(child: CircularProgressIndicator()));
+          }
+          if (access.hasError || access.data?['ok'] != true) {
+            return AdminAccessDenied(message: (access.data?['error'] ?? access.error ?? 'This account has no admin access.').toString());
+          }
+          return AdminHome(isOwner: access.data?['role'] == 'owner');
+        },
+      );
     },
+  );
+}
+
+class AdminAccessDenied extends StatelessWidget {
+  final String message;
+  const AdminAccessDenied({super.key, required this.message});
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: Center(child: Padding(
+      padding: const EdgeInsets.all(28),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Icon(Icons.gpp_bad_outlined, size: 64, color: Colors.redAccent),
+        const SizedBox(height: 16),
+        const Text('Access denied', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 8),
+        Text(message, textAlign: TextAlign.center),
+        const SizedBox(height: 20),
+        FilledButton.icon(
+          onPressed: () => Supabase.instance.client.auth.signOut(),
+          icon: const Icon(Icons.logout),
+          label: const Text('Sign out'),
+        ),
+      ]),
+    )),
   );
 }
 
@@ -357,7 +404,8 @@ class _AdminAdsPageState extends State<AdminAdsPage> {
 }
 
 class AdminHome extends StatelessWidget {
-  const AdminHome({super.key});
+  final bool isOwner;
+  const AdminHome({super.key, this.isOwner = false});
 
   @override
   Widget build(BuildContext context) {
@@ -371,6 +419,7 @@ class AdminHome extends StatelessWidget {
           currentAccountPicture: const CircleAvatar(child: Icon(Icons.admin_panel_settings_rounded, size: 30)),
         ),
         ListTile(leading: const Icon(Icons.person_outline), title: const Text('Admin profile'), subtitle: Text('UID: ${Supabase.instance.client.auth.currentUser?.id ?? 'Unavailable'}')),
+        if (isOwner) ListTile(leading: const Icon(Icons.admin_panel_settings_outlined), title: const Text('Manage Admins'), subtitle: const Text('Only the primary admin can add or remove admins'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminAccountsPage())); }),
         ListTile(leading: const Icon(Icons.short_text_rounded), title: const Text('Short Prompts'), subtitle: const Text('Manage short title-and-prompt cards'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminShortPromptsPage())); }),
         ListTile(leading: const Icon(Icons.campaign_outlined), title: const Text('Advertisements'), subtitle: const Text('Create, schedule, edit or remove ads'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminAdsPage())); }),
         ListTile(leading: const Icon(Icons.manage_accounts_outlined), title: const Text('App information & creator'), subtitle: const Text('Edit creator details and contacts'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminManagementPage())); }),
@@ -972,4 +1021,144 @@ Future<void> editAppUpdate(BuildContext context, Map<dynamic,dynamic> old) async
     ],
   )));
   version.dispose();apk.dispose();notes.dispose();
+}
+
+
+class AdminAccountsPage extends StatefulWidget {
+  const AdminAccountsPage({super.key});
+  @override
+  State<AdminAccountsPage> createState() => _AdminAccountsPageState();
+}
+
+class _AdminAccountsPageState extends State<AdminAccountsPage> {
+  bool loading = true;
+  String? error;
+  List<Map<String, dynamic>> admins = [];
+
+  Future<Map<String, dynamic>> _invoke(String action, [Map<String, dynamic>? body]) async {
+    final session = Supabase.instance.client.auth.currentSession;
+    if (session == null) throw Exception('Please sign in again.');
+    final response = await Supabase.instance.client.functions.invoke(
+      'promptgo-admin',
+      body: {'action': action, ...?body},
+      headers: {'Authorization': 'Bearer ${session.accessToken}'},
+    );
+    if (response.data is Map) {
+      final data = Map<String, dynamic>.from(response.data as Map);
+      if (response.status >= 400 || data['ok'] == false) {
+        throw Exception(data['error'] ?? 'Admin request failed.');
+      }
+      return data;
+    }
+    throw Exception('Unexpected server response.');
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _refresh();
+  }
+
+  Future<void> _refresh() async {
+    if (mounted) setState(() { loading = true; error = null; });
+    try {
+      final result = await _invoke('list_admins');
+      final rows = (result['admins'] as List? ?? []);
+      if (mounted) setState(() {
+        admins = rows.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+        loading = false;
+      });
+    } catch (e) {
+      if (mounted) setState(() { error = e.toString(); loading = false; });
+    }
+  }
+
+  Future<void> _addAdmin() async {
+    final email = TextEditingController();
+    String? dialogError;
+    bool sending = false;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(builder: (context, setDialogState) => AlertDialog(
+        title: const Text('Add new admin'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Text('Enter the new admin email. Supabase will send an invitation link to that address.'),
+          const SizedBox(height: 14),
+          TextField(controller: email, keyboardType: TextInputType.emailAddress, autocorrect: false, decoration: const InputDecoration(labelText: 'Admin email', prefixIcon: Icon(Icons.email_outlined))),
+          if (dialogError != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(dialogError!, style: const TextStyle(color: Colors.red))),
+        ]),
+        actions: [
+          TextButton(onPressed: sending ? null : () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: sending ? null : () async {
+              setDialogState(() { sending = true; dialogError = null; });
+              try {
+                await _invoke('create_admin', {'email': email.text.trim()});
+                if (dialogContext.mounted) Navigator.pop(dialogContext);
+                if (mounted) ScaffoldMessenger.of(this.context).showSnackBar(const SnackBar(content: Text('Invitation sent to the new admin email.')));
+                await _refresh();
+              } catch (e) {
+                setDialogState(() { dialogError = e.toString(); sending = false; });
+              }
+            },
+            child: sending ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Send invitation'),
+          ),
+        ],
+      )),
+    );
+    email.dispose();
+  }
+
+  Future<void> _removeAdmin(String email) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Remove admin?'),
+        content: Text('Remove admin access for $email? Their account will be deleted from PromptGo Auth.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Remove')),
+        ],
+      ),
+    );
+    if (confirm != true) return;
+    try {
+      await _invoke('remove_admin', {'email': email});
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Admin access removed.')));
+      await _refresh();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not remove admin: $e')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Manage Admins'), actions: [
+      IconButton(onPressed: loading ? null : _refresh, icon: const Icon(Icons.refresh)),
+    ]),
+    floatingActionButton: FloatingActionButton.extended(onPressed: _addAdmin, icon: const Icon(Icons.person_add_alt_1), label: const Text('Add Admin')),
+    body: loading
+      ? const Center(child: CircularProgressIndicator())
+      : error != null
+        ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(error!, textAlign: TextAlign.center),
+            const SizedBox(height: 12),
+            FilledButton(onPressed: _refresh, child: const Text('Retry')),
+          ])))
+        : admins.isEmpty
+          ? const Center(child: Text('No additional admins yet.'))
+          : ListView(
+              padding: const EdgeInsets.all(14),
+              children: [
+                const Card(child: ListTile(leading: Icon(Icons.verified_user_outlined), title: Text('Primary admin'), subtitle: Text('noorrahmansayede07@gmail.com • Full control'))),
+                for (final admin in admins)
+                  Card(child: ListTile(
+                    leading: const CircleAvatar(child: Icon(Icons.admin_panel_settings_outlined)),
+                    title: Text((admin['email'] ?? '').toString()),
+                    subtitle: Text('Added: ${admin['created_at'] ?? '—'}'),
+                    trailing: IconButton(tooltip: 'Remove admin', onPressed: () => _removeAdmin((admin['email'] ?? '').toString()), icon: const Icon(Icons.person_remove_alt_1, color: Colors.redAccent)),
+                  )),
+              ],
+            ),
+  );
 }
