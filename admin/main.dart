@@ -277,7 +277,7 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
           if (error != null) Padding(padding: const EdgeInsets.only(top: 14), child: Text(error!, style: const TextStyle(color: Colors.red, fontWeight: FontWeight.w600))),
           const SizedBox(height: 18),
           FilledButton(onPressed: busy ? null : submit, child: busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Sign in')),
-          if (!creating) TextButton(onPressed: busy ? null : resetPassword, child: const Text('Forgot password?')),
+          TextButton(onPressed: busy ? null : resetPassword, child: const Text('Forgot password?')),
           const SizedBox(height: 8),
           const Text('Secure sign-in powered by Supabase Auth.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12)),
         ],
