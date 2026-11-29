@@ -139,11 +139,9 @@ jobs:
           set -e
           grep -qF 'applicationId = "com.promptgo.safi"' user_app/android/app/build.gradle.kts || grep -qF 'applicationId "com.promptgo.safi"' user_app/android/app/build.gradle
           grep -qF 'package com.promptgo.safi' user_app/android/app/src/main/kotlin/com/promptgo/safi/MainActivity.kt
-          if grep -q 'com.google.android.gms.ads.APPLICATION_ID' user_app/android/app/src/main/AndroidManifest.xml; then
-            echo "Unexpected AdMob auto-initialization metadata while ads are disabled."
-            exit 1
-          fi
-          echo "User Android package and startup configuration verified."
+          grep -qF 'com.google.android.gms.ads.APPLICATION_ID' user_app/android/app/src/main/AndroidManifest.xml
+          grep -qF 'ca-app-pub-3940256099942544~3419835294' user_app/android/app/src/main/AndroidManifest.xml
+          echo "User Android package and AdMob test application ID verified."
 
       - name: Build User APK
         working-directory: user_app
