@@ -416,16 +416,16 @@ const promptCategories = <String>[
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: firebaseOptions);
-  unawaited(PromptGoAds.instance.initialize());
   final prefs = await SharedPreferences.getInstance();
   final savedTheme = prefs.getString('promptgo_theme') ?? 'system';
   promptGoLanguage.value = prefs.getString('promptgo_language') ?? 'English';
   promptGoThemeMode.value = savedTheme == 'dark' ? ThemeMode.dark : savedTheme == 'light' ? ThemeMode.light : ThemeMode.system;
   final savedAccent = prefs.getInt('promptgo_accent');
   if (savedAccent != null) promptGoAccent.value = Color(savedAccent);
-  try {
-  } catch (_) {}
   runApp(const PromptGoUser());
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    unawaited(PromptGoAds.instance.initialize());
+  });
 }
 
 
@@ -1020,13 +1020,13 @@ class _OnlineGateState extends State<OnlineGate> {
 
   Future<bool> _checkConnection() async {
     try {
-      final dns = await InternetAddress.lookup('google.com').timeout(const Duration(seconds: 6));
-      if (dns.isEmpty || dns.first.rawAddress.isEmpty) return false;
-      await FirebaseDatabase.instance.ref('.info/connected').onValue
+      // Firebase is the app's data backend; do not block startup on Google DNS.
+      final connected = await FirebaseDatabase.instance.ref('.info/connected').onValue
           .firstWhere((event) => event.snapshot.value == true)
-          .timeout(const Duration(seconds: 10));
-      return true;
-    } catch (_) {
+          .timeout(const Duration(seconds: 20));
+      return connected.snapshot.value == true;
+    } catch (e) {
+      debugPrint('PromptGo Firebase connection check failed: $e');
       return false;
     }
   }
