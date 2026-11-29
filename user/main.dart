@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_database/firebase_database.dart';
-import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
@@ -385,10 +384,10 @@ String pgPrivacySummary() {
   const summaries = <String,String>{
     'Pashto':'PromptGo د پرامپټونو، جوړونکي معلوماتو او اپډېټ لپاره له Firebase سره نښلي. اپ یوازې آنلاین کار کوي او د نوو پوسټونو خبرتیاوې اختیاري دي.',
     'Persian':'PromptGo برای نمایش پرامپت‌ها، اطلاعات سازنده و به‌روزرسانی‌ها به Firebase متصل می‌شود. برنامه فقط آنلاین کار می‌کند و اعلان‌های پست‌های جدید اختیاری است.',
-    'Dari':'PromptGo برای نمایش پرامپت‌ها، معلومات سازنده و به‌روزرسانی‌ها به Firebase وصل می‌شود. برنامه تنها آنلاین کار می‌کند و اطلاعیه‌های پست تازه اختیاری است.',
+    'Dari':'PromptGo برای نمایش پرامپت‌ها، معلومات سازنده و به‌روزرسانی‌ها از Firebase Realtime Database استفاده می‌کند. برنامه تنها آنلاین کار می‌کند.',
     'Urdu':'PromptGo پرامپٹس، تخلیق کار کی معلومات اور اپ ڈیٹس دکھانے کے لیے Firebase سے جڑتا ہے۔ ایپ صرف آن لائن کام کرتی ہے اور نئی پوسٹس کی اطلاعات اختیاری ہیں۔',
     'Arabic':'يتصل PromptGo بخدمة Firebase لعرض المطالبات ومعلومات المنشئ والتحديثات. يعمل التطبيق عبر الإنترنت فقط، وإشعارات المنشورات الجديدة اختيارية.',
-    'English':'PromptGo connects to Firebase to display prompts, creator information and app updates. The app works online only, and new-post notifications are optional.',
+    'English':'PromptGo uses Firebase Realtime Database to display prompts, creator information and app updates. The app works online only.',
     'German':'PromptGo verbindet sich mit Firebase, um Prompts, Erstellerinformationen und Updates anzuzeigen. Die App funktioniert nur online; Benachrichtigungen sind optional.',
     'French':'PromptGo se connecte à Firebase pour afficher les prompts, les informations du créateur et les mises à jour. L’application fonctionne uniquement en ligne ; les notifications sont facultatives.',
     'Spanish':'PromptGo se conecta a Firebase para mostrar prompts, información del creador y actualizaciones. La aplicación funciona solo en línea y las notificaciones son opcionales.',
@@ -425,8 +424,6 @@ Future<void> main() async {
   final savedAccent = prefs.getInt('promptgo_accent');
   if (savedAccent != null) promptGoAccent.value = Color(savedAccent);
   try {
-    await FirebaseMessaging.instance.requestPermission();
-    await FirebaseMessaging.instance.subscribeToTopic('promptgo_new_posts');
   } catch (_) {}
   runApp(const PromptGoUser());
 }
@@ -569,7 +566,6 @@ class _PromptLibraryState extends State<PromptLibrary> {
   Timer? _latestSlideTimer;
   List<Map<String, dynamic>> _latestSliderPosts = [];
   final Set<String> favoriteIds = <String>{};
-  StreamSubscription<RemoteMessage>? _foregroundMessages;
   StreamSubscription<DatabaseEvent>? _updateSubscription;
   bool _updateScreenShown = false;
   String selectedCategory = 'All';
@@ -580,7 +576,6 @@ class _PromptLibraryState extends State<PromptLibrary> {
   void initState() {
     super.initState();
     _loadFavorites();
-    _enableNewPostNotifications();
     _updateSubscription = FirebaseDatabase.instance.ref('appUpdate').onValue.listen((event) async {
       if (_updateScreenShown || !mounted || event.snapshot.value is! Map) return;
       final raw = Map<dynamic,dynamic>.from(event.snapshot.value as Map);
@@ -595,36 +590,12 @@ class _PromptLibraryState extends State<PromptLibrary> {
         }
       } catch (_) {}
     });
-    _foregroundMessages = FirebaseMessaging.onMessage.listen((message) {
-      if (!mounted) return;
-      final title = message.notification?.title ?? 'New PromptGo post';
-      final body = message.notification?.body ?? 'A new prompt is available.';
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$title: $body'), duration: const Duration(seconds: 5)));
-    });
     _latestSlideTimer = Timer.periodic(const Duration(seconds: 5), (_) {
       if (!mounted || !_latestPageController.hasClients || _latestSliderPosts.length < 2) return;
       final current = (_latestPageController.page ?? 0).round();
       _latestPageController.animateToPage((current + 1) % _latestSliderPosts.length, duration: const Duration(milliseconds: 550), curve: Curves.easeInOut);
     });
   }
-  Future<void> _enableNewPostNotifications() async {
-    try {
-      final messaging = FirebaseMessaging.instance;
-      final permission = await messaging.requestPermission(
-        alert: true,
-        badge: true,
-        sound: true,
-        provisional: false,
-      );
-      final allowed = permission.authorizationStatus == AuthorizationStatus.authorized ||
-          permission.authorizationStatus == AuthorizationStatus.provisional;
-      if (!allowed) return;
-      await messaging.subscribeToTopic('promptgo_new_posts');
-    } catch (_) {
-      // Notification permission or network errors must not prevent app usage.
-    }
-  }
-
   Future<void> _loadFavorites() async {
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
@@ -638,7 +609,6 @@ class _PromptLibraryState extends State<PromptLibrary> {
   @override
   void dispose() {
     _latestSlideTimer?.cancel();
-    _foregroundMessages?.cancel();
     _updateSubscription?.cancel();
     _latestPageController.dispose();
     searchController.dispose();
@@ -1297,9 +1267,9 @@ class PrivacyPolicyPage extends StatelessWidget {
       const SizedBox(height: 8),
       const Text('Effective date: November 4, 2026'),
       _section('1. About PromptGo', 'PromptGo is an online AI prompt library. You can browse prompt posts, save favorites on your device, receive optional new-post notifications, and view creator information. PromptGo does not require you to create an account.'),
-      _section('2. Information and data', 'Favorites, selected language, theme, and accent-color preferences are stored locally on your device. When notifications are enabled, Firebase Cloud Messaging may process a device registration token so that new-post notifications can be delivered. Firebase services may also process technical connection, delivery, and diagnostic information needed to operate the database and notifications. PromptGo does not ask for your precise location, contacts, photos, or microphone access for ordinary browsing.'),
+      _section('2. Information and data', 'Favorites, selected language, theme, and accent-color preferences are stored locally on your device. When notifications are enabled, Push notification services may process device registration data so that new-post notifications can be delivered. Firebase services may also process technical connection, delivery, and diagnostic information needed to operate the database and notifications. PromptGo does not ask for your precise location, contacts, photos, or microphone access for ordinary browsing.'),
       _section('3. How data is used', 'Data is used to display prompt content and creator details from Firebase Realtime Database, check whether an app update is required, remember your local preferences, deliver notifications if you allow them, and request and display Google AdMob advertisements. PromptGo displays advertisements provided by Google AdMob, including banner, interstitial, rewarded, and app-open ads. Google may process device identifiers, IP address, ad interactions, and related technical information to deliver, measure, and protect advertising.'),
-      _section('4. Service providers and sharing', 'PromptGo uses Google Firebase services, including Firebase Realtime Database and Firebase Cloud Messaging, and Google Mobile Ads (AdMob) to display advertising. Google may use information collected by its advertising services in accordance with Google\'s advertising and privacy policies. Advertising personalization and consent choices may depend on your region and device settings. These services are provided by Google and process information under Google and Firebase terms and privacy documentation. PromptGo does not sell personal information. If you tap an email, WhatsApp, website, or social-media link, your device opens that third-party service; that service then handles your information under its own privacy policy. Prompt images may be hosted on external websites and are retrieved from those hosts when displayed.'),
+      _section('4. Service providers and sharing', 'PromptGo uses Firebase Realtime Database and Google Mobile Ads (AdMob) to display advertising. Google may use information collected by its advertising services in accordance with Google\'s advertising and privacy policies. Advertising personalization and consent choices may depend on your region and device settings. These services are provided by Google and process information under Google and Firebase terms and privacy documentation. PromptGo does not sell personal information. If you tap an email, WhatsApp, website, or social-media link, your device opens that third-party service; that service then handles your information under its own privacy policy. Prompt images may be hosted on external websites and are retrieved from those hosts when displayed.'),
       _section('5. Retention and deletion', 'Favorites and preferences remain on your device until you clear the app data or uninstall PromptGo. Notification delivery data is handled by Firebase according to its service operation and retention rules. PromptGo does not maintain a user account in the app. For questions or requests concerning information handled by the developer, contact the email address below.'),
       _section('6. Security', 'PromptGo uses HTTPS connections for supported online services. No internet transmission or storage system can be guaranteed to be completely secure, but access to the app database and administrative tools is restricted by the project security configuration.'),
       _section('7. Children', 'PromptGo is a general-purpose prompt library and is not designed to knowingly collect personal information from children under 13. If you believe a child has provided personal information to the developer, contact us so the matter can be reviewed.'),
