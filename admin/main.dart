@@ -548,10 +548,22 @@ class AdminHome extends StatelessWidget {
                             post['title'].toString(),
                             style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
-                          subtitle: Text(
-                            '${post['isTrending'] == true ? 'TRENDING • ' : ''}${post['content']}',
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
+                          subtitle: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${post['isTrending'] == true ? 'TRENDING • ' : ''}${post['content']}',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              if (isOwner)
+                                Text(
+                                  postCreatorLabel(post['data'] as Map<dynamic, dynamic>),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w700),
+                                ),
+                            ],
                           ),
                           trailing: PopupMenuButton<String>(
                             tooltip: 'Manage post',
@@ -699,6 +711,7 @@ Future<void> addTelegramPrompt(BuildContext context, DatabaseReference ref) asyn
                   'isTrending': trending,
                   'createdAt': ServerValue.timestamp,
                   'updatedAt': ServerValue.timestamp,
+                  ...currentAdminAttribution(),
                 };
                 await ref.push().set(data);
                 if (dialogContext.mounted) Navigator.pop(dialogContext);
@@ -782,9 +795,10 @@ Future<void> editPrompt(BuildContext context, DatabaseReference ref, {String? id
           'isTrending': trending,
           'createdAt': old?['createdAt'] ?? ServerValue.timestamp,
           'updatedAt': ServerValue.timestamp,
+          if (id == null) ...currentAdminAttribution(),
         };
         try {
-          if (id == null) { await ref.push().set(data); } else { await ref.child(id).update(data); }
+          if (id == null) { await ref.push().set(data); } else { await ref.child(id).update(data);
           if (dialogContext.mounted) Navigator.pop(dialogContext);
         } catch (e) {
           if (dialogContext.mounted) ScaffoldMessenger.of(dialogContext).showSnackBar(SnackBar(content: Text('Save failed: $e')));
