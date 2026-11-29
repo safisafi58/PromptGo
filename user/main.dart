@@ -267,6 +267,16 @@ Future<void> main() async {
   runApp(const PromptGoBootstrap());
 }
 
+// Firebase initialization runs in the background so a slow Firebase startup
+// cannot prevent Flutter from displaying the app UI.
+Future<void>? promptGoFirebaseReady;
+
+Future<void> _initializePromptGoFirebase() async {
+  if (Firebase.apps.isEmpty) {
+    await Firebase.initializeApp(options: firebaseOptions);
+  }
+}
+
 class PromptGoBootstrap extends StatefulWidget {
   const PromptGoBootstrap({super.key});
 
@@ -293,9 +303,9 @@ class _PromptGoBootstrapState extends State<PromptGoBootstrap> {
       });
     }
     try {
-      if (Firebase.apps.isEmpty) {
-        await Firebase.initializeApp(options: firebaseOptions);
-      }
+      // Start Firebase without blocking the first screen. OnlineGate waits
+      // for this future before making any Realtime Database request.
+      promptGoFirebaseReady ??= _initializePromptGoFirebase();
 
       SharedPreferences? prefs;
       try {
@@ -1001,13 +1011,17 @@ class _OnlineGateState extends State<OnlineGate> {
 
   Future<bool> _checkConnection() async {
     try {
-      // Firebase is the app's data backend; do not block startup on Google DNS.
+      // Wait for background Firebase initialization before using the database.
+      await (promptGoFirebaseReady ??= _initializePromptGoFirebase())
+          .timeout(const Duration(seconds: 20));
       final connected = await FirebaseDatabase.instance.ref('.info/connected').onValue
           .firstWhere((event) => event.snapshot.value == true)
           .timeout(const Duration(seconds: 20));
       return connected.snapshot.value == true;
     } catch (e) {
       debugPrint('PromptGo Firebase connection check failed: $e');
+      // Allow the Retry button to attempt Firebase initialization again.
+      promptGoFirebaseReady = null;
       return false;
     }
   }
