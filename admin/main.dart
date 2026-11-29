@@ -681,6 +681,7 @@ Future<void> editPrompt(BuildContext context, DatabaseReference ref, {String? id
   final imageUrl = TextEditingController(text: (old?['imageUrl'] ?? '').toString());
   String category = promptCategories.contains(old?['category']) ? old!['category'].toString() : promptCategories.first;
   bool trending = old?['isTrending'] == true;
+  bool uploadingImage = false;
   final formKey = GlobalKey<FormState>();
   await showDialog<void>(context: context, builder: (dialogContext) => StatefulBuilder(builder: (dialogContext, setDialogState) => AlertDialog(
     title: Text(id == null ? 'Create prompt' : 'Edit prompt'),
@@ -694,13 +695,38 @@ Future<void> editPrompt(BuildContext context, DatabaseReference ref, {String? id
         onChanged: (v) { if (v != null) setDialogState(() => category = v); },
       ),
       SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Mark as Trending'), value: trending, onChanged: (v) => setDialogState(() => trending = v)),
-      TextFormField(controller: imageUrl, keyboardType: TextInputType.url, decoration: const InputDecoration(labelText: 'Image URL (https://...)', prefixIcon: Icon(Icons.link), border: OutlineInputBorder()), validator: (v) { final value = (v ?? '').trim(); final uri = Uri.tryParse(value); return value.isEmpty || uri == null || !uri.hasScheme || !(uri.scheme == 'https' || uri.scheme == 'http') || uri.host.isEmpty ? 'Enter a valid image URL' : null; }),
+      TextFormField(controller: imageUrl, keyboardType: TextInputType.url, decoration: const InputDecoration(labelText: 'Image URL (optional)', prefixIcon: Icon(Icons.link), border: OutlineInputBorder()), validator: (v) { final value = (v ?? '').trim(); if (value.isEmpty) return null; final uri = Uri.tryParse(value); return uri == null || !uri.hasScheme || !(uri.scheme == 'https' || uri.scheme == 'http') || uri.host.isEmpty ? 'Enter a valid image URL' : null; }),
+      const SizedBox(height: 8),
+      OutlinedButton.icon(
+        onPressed: uploadingImage ? null : () async {
+          final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 82, maxWidth: 1600);
+          if (picked == null) return;
+          setDialogState(() => uploadingImage = true);
+          try {
+            final storagePath = 'prompts/${DateTime.now().millisecondsSinceEpoch}.jpg';
+            final storage = Supabase.instance.client.storage.from('promptgo-media');
+            await storage.uploadBinary(storagePath, await picked.readAsBytes(), fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: true));
+            imageUrl.text = storage.getPublicUrl(storagePath);
+            if (dialogContext.mounted) setDialogState(() {});
+          } catch (e) {
+            if (dialogContext.mounted) ScaffoldMessenger.of(dialogContext).showSnackBar(SnackBar(content: Text('Image upload failed: $e')));
+          } finally {
+            if (dialogContext.mounted) setDialogState(() => uploadingImage = false);
+          }
+        },
+        icon: uploadingImage ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.photo_library_outlined),
+        label: Text(uploadingImage ? 'Uploading image...' : 'Choose image from gallery (optional)'),
+      ),
+      if (imageUrl.text.trim().startsWith('http')) ...[
+        const SizedBox(height: 8),
+        ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.network(imageUrl.text.trim(), height: 130, width: double.infinity, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+      ],
       const SizedBox(height: 12),
       TextFormField(controller: content, minLines: 4, maxLines: 8, decoration: const InputDecoration(labelText: 'Prompt text'), validator: (v) => v == null || v.trim().isEmpty ? 'Enter prompt text' : null),
     ])))),
     actions: [
-      TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
-      FilledButton(onPressed: () async {
+      TextButton(onPressed: uploadingImage ? null : () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+      FilledButton(onPressed: uploadingImage ? null : () async {
         if (!formKey.currentState!.validate()) return;
         final data = <String, Object>{
           'title': title.text.trim(),
