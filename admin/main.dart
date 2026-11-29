@@ -564,7 +564,7 @@ class _AdminHomeState extends State<AdminHome> {
                           ),
                           subtitle: Text(
                             '${post['isTrending'] == true ? 'TRENDING • ' : ''}${post['content']}'
-                            '${isOwner && ((post['data'] as Map)['createdByEmail'] ?? '').toString().isNotEmpty ? '\\nPosted by: ${(post['data'] as Map)['createdByName'] ?? (post['data'] as Map)['createdByEmail']}' : ''}',
+                            '${isOwner && ((post['data'] as Map)['createdByEmail'] ?? '').toString().isNotEmpty ? '\nPosted by: ${(post['data'] as Map)['createdByName'] ?? (post['data'] as Map)['createdByEmail']}' : ''}',
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                           ),
