@@ -1,5 +1,5 @@
 import 'package:firebase_core/firebase_core.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show Supabase, AuthState, AuthException, Session;
+import 'package:supabase_flutter/supabase_flutter.dart' show Supabase, AuthState, AuthException, Session, FileOptions;
 import 'package:firebase_database/firebase_database.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter/material.dart';
