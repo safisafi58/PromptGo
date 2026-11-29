@@ -971,7 +971,7 @@ class _AdminReportsPageState extends State<AdminReportsPage> {
 }
 
 
-Map<String, Object?> currentAdminAttribution() {
+Map<String, Object> currentAdminAttribution() {
   final user = Supabase.instance.client.auth.currentUser;
   final email = user?.email ?? '';
   final meta = user?.userMetadata ?? const <String, dynamic>{};
@@ -1116,6 +1116,7 @@ class AdminShortPromptsPage extends StatelessWidget {
      if(!key.currentState!.validate()) return;
      final data=<String,Object>{'title':title.text.trim(),'content':content.text.trim(),'createdAt':old?['createdAt']??ServerValue.timestamp,'updatedAt':ServerValue.timestamp};
      if(image.text.trim().isNotEmpty)data['imageUrl']=image.text.trim();
+     if(id==null)data.addAll(currentAdminAttribution());
      try { if(id==null){await ref.push().set(data);}else{await ref.child(id).update(data);} if(ctx.mounted)Navigator.pop(ctx); }
      catch(e){if(ctx.mounted)ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content:Text('Save failed: $e')));}
     },child:const Text('Save')),
@@ -1138,7 +1139,7 @@ class AdminShortPromptsPage extends StatelessWidget {
     final entries=raw.entries.where((e)=>e.value is Map).toList();
     return ListView.builder(padding:const EdgeInsets.fromLTRB(14,12,14,90),itemCount:entries.length,itemBuilder:(context,i){
      final e=entries[i];final id=e.key.toString();final d=Map<dynamic,dynamic>.from(e.value as Map);
-     return Card(child:ListTile(leading:const CircleAvatar(child:Icon(Icons.short_text_rounded)),title:Text((d['title']??'Untitled').toString(),style:const TextStyle(fontWeight:FontWeight.w800)),subtitle:Text((d['content']??'').toString(),maxLines:2,overflow:TextOverflow.ellipsis),
+     return Card(child:ListTile(leading:const CircleAvatar(child:Icon(Icons.short_text_rounded)),title:Text((d['title']??'Untitled').toString(),style:const TextStyle(fontWeight:FontWeight.w800)),subtitle:Text('${(d['content']??'').toString()}${isOwner && (d['createdByEmail']??'').toString().isNotEmpty ? '\nPosted by: ${d['createdByName'] ?? d['createdByEmail']}' : ''}',maxLines:3,overflow:TextOverflow.ellipsis),
       trailing:isOwner ? PopupMenuButton<String>(onSelected:(v){if(v=='edit')_edit(context,ref,id:id,old:d);if(v=='delete')_delete(context,ref,id);},itemBuilder:(_)=>const [PopupMenuItem(value:'edit',child:Text('Edit')),PopupMenuItem(value:'delete',child:Text('Delete'))]) : null));
     });
    }));
