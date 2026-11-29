@@ -205,7 +205,7 @@ class AdminLoginPage extends StatefulWidget {
   State<AdminLoginPage> createState() => _AdminLoginPageState();
 }
 class _AdminLoginPageState extends State<AdminLoginPage> {
-  final email = TextEditingController(text: adminEmail);
+  final email = TextEditingController();
   final password = TextEditingController();
   bool busy = false, hidePassword = true;
   String? error;
