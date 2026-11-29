@@ -125,7 +125,7 @@ jobs:
           content = manifest.read_text()
           app_id = '<meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="ca-app-pub-3940256099942544~3419835294"/>'
           if app_id not in content:
-              content = content.replace("</application>", "        " + app_id + "\\n    </application>")
+              content = content.replace("</application>", "        " + app_id + chr(10) + "    </application>")
               manifest.write_text(content)
           PY
           rm -rf user_app/test
