@@ -1086,7 +1086,7 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
     final response = await Supabase.instance.client.functions.invoke(
       'promptgo-admin',
       body: {'action': action, ...?body},
-      headers: {'Authorization': 'Bearer \${session.accessToken}'},
+      headers: {'Authorization': 'Bearer ${session.accessToken}'},
     );
     if (response.data is Map) {
       final data = Map<String, dynamic>.from(response.data as Map);
