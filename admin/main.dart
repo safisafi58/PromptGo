@@ -471,20 +471,20 @@ class _AdminHomeState extends State<AdminHome> {
         ListTile(leading: const Icon(Icons.person_outline), title: const Text('Admin profile'), subtitle: const Text('Edit your personal details'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => AdminProfilePage(isOwner: isOwner))); }),
         ListTile(leading: const Icon(Icons.report_problem_outlined), title: Text(isOwner ? 'Admin reports' : 'Report a problem'), subtitle: Text(isOwner ? 'View reports from secondary admins' : 'Send a report to the primary admin'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => AdminReportsPage(isOwner: isOwner))); }),
         if (isOwner) ListTile(leading: const Icon(Icons.admin_panel_settings_outlined), title: const Text('Manage Admins'), subtitle: const Text('Only the primary admin can add or remove admins'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminAccountsPage())); }),
-        ListTile(leading: const Icon(Icons.short_text_rounded), title: const Text('Short Prompts'), subtitle: const Text('Manage short title-and-prompt cards'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminShortPromptsPage())); }),
-        ListTile(leading: const Icon(Icons.campaign_outlined), title: const Text('Advertisements'), subtitle: const Text('Create, schedule, edit or remove ads'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminAdsPage())); }),
-        ListTile(leading: const Icon(Icons.manage_accounts_outlined), title: const Text('App information & creator'), subtitle: const Text('Edit creator details and contacts'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminManagementPage())); }),
+        ListTile(leading: const Icon(Icons.short_text_rounded), title: const Text('Short Prompts'), subtitle: const Text('Manage short title-and-prompt cards'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => AdminShortPromptsPage(isOwner: isOwner))); }),
+        if (isOwner) ListTile(leading: const Icon(Icons.campaign_outlined), title: const Text('Advertisements'), subtitle: const Text('Create, schedule, edit or remove ads'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminAdsPage())); }),
+        if (isOwner) ListTile(leading: const Icon(Icons.manage_accounts_outlined), title: const Text('App information & creator'), subtitle: const Text('Edit creator details and contacts'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminManagementPage())); }),
         ListTile(leading: const Icon(Icons.telegram), title: const Text('Add Telegram post'), subtitle: const Text('Import image and text from a public channel'), onTap: () { Navigator.pop(context); addTelegramPrompt(context, ref); }),
-        ListTile(leading: const Icon(Icons.system_update_alt), title: const Text('App update'), subtitle: const Text('Publish a required user app update'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminManagementPage(initialTab: 1))); }),
+        if (isOwner) ListTile(leading: const Icon(Icons.system_update_alt), title: const Text('App update'), subtitle: const Text('Publish a required user app update'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminManagementPage(initialTab: 1))); }),
         const ListTile(leading: Icon(Icons.info_outline), title: Text('PromptGo Admin'), subtitle: Text('Version 1.0.0')),
         ListTile(leading: const Icon(Icons.logout), title: const Text('Sign out'), onTap: () { Navigator.pop(context); Supabase.instance.client.auth.signOut(); }),
       ]))),
       appBar: AppBar(
         title: const Text('PromptGo Admin', style: TextStyle(fontWeight: FontWeight.w900)),
         actions: [
-          IconButton(tooltip: 'Advertisements', onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminAdsPage())), icon: const Icon(Icons.campaign_outlined)),
+          if (isOwner) IconButton(tooltip: 'Advertisements', onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminAdsPage())), icon: const Icon(Icons.campaign_outlined)),
           IconButton(tooltip: 'Add Telegram post', onPressed: () => addTelegramPrompt(context, ref), icon: const Icon(Icons.telegram)),
-          IconButton(tooltip: 'App settings', onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminManagementPage())), icon: const Icon(Icons.settings_suggest_outlined)),
+          if (isOwner) IconButton(tooltip: 'App settings', onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminManagementPage())), icon: const Icon(Icons.settings_suggest_outlined)),
           IconButton(tooltip: 'Sign out', onPressed: () => Supabase.instance.client.auth.signOut(), icon: const Icon(Icons.logout)),
         ],
       ),
@@ -563,11 +563,12 @@ class _AdminHomeState extends State<AdminHome> {
                             style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
                           subtitle: Text(
-                            '${post['isTrending'] == true ? 'TRENDING • ' : ''}${post['content']}',
+                            '${post['isTrending'] == true ? 'TRENDING • ' : ''}${post['content']}'
+                            '${isOwner && ((post['data'] as Map)['createdByEmail'] ?? '').toString().isNotEmpty ? '\\nPosted by: ${(post['data'] as Map)['createdByName'] ?? (post['data'] as Map)['createdByEmail']}' : ''}',
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          trailing: PopupMenuButton<String>(
+                          trailing: isOwner ? PopupMenuButton<String>(
                             tooltip: 'Manage post',
                             onSelected: (value) {
                               final id = post['id'].toString();
@@ -579,7 +580,7 @@ class _AdminHomeState extends State<AdminHome> {
                               PopupMenuItem(value: 'edit', child: ListTile(dense: true, leading: Icon(Icons.edit_outlined), title: Text('Edit'))),
                               PopupMenuItem(value: 'delete', child: ListTile(dense: true, leading: Icon(Icons.delete_outline), title: Text('Delete'))),
                             ],
-                          ),
+                          ) : null,
                         ),
                       const SizedBox(height: 6),
                     ],
@@ -822,7 +823,7 @@ class _AdminProfilePageState extends State<AdminProfilePage> {
         'first_name': first.text.trim(), 'last_name': last.text.trim(),
         'email': email.text.trim(), 'avatar_url': avatar.text.trim(),
         if (widget.isOwner) ...{
-          'age': int.tryParse(age.text.trim()), 'phone': phone.text.trim(), 'whatsapp': whatsapp.text.trim(),
+          'age': age.text.trim().isEmpty ? null : int.tryParse(age.text.trim()), 'phone': phone.text.trim(), 'whatsapp': whatsapp.text.trim(),
         },
         if (widget.targetUserId != null) 'target_user_id': widget.targetUserId,
       };
@@ -1070,7 +1071,8 @@ Future<void> deletePrompt(BuildContext context, DatabaseReference ref, String id
 
 
 class AdminShortPromptsPage extends StatelessWidget {
- const AdminShortPromptsPage({super.key});
+ final bool isOwner;
+ const AdminShortPromptsPage({super.key, this.isOwner = false});
  Future<void> _edit(BuildContext context, DatabaseReference ref, {String? id, Map<dynamic,dynamic>? old}) async {
   final title=TextEditingController(text:(old?['title']??'').toString());
   final content=TextEditingController(text:(old?['content']??'').toString());
@@ -1137,7 +1139,7 @@ class AdminShortPromptsPage extends StatelessWidget {
     return ListView.builder(padding:const EdgeInsets.fromLTRB(14,12,14,90),itemCount:entries.length,itemBuilder:(context,i){
      final e=entries[i];final id=e.key.toString();final d=Map<dynamic,dynamic>.from(e.value as Map);
      return Card(child:ListTile(leading:const CircleAvatar(child:Icon(Icons.short_text_rounded)),title:Text((d['title']??'Untitled').toString(),style:const TextStyle(fontWeight:FontWeight.w800)),subtitle:Text((d['content']??'').toString(),maxLines:2,overflow:TextOverflow.ellipsis),
-      trailing:PopupMenuButton<String>(onSelected:(v){if(v=='edit')_edit(context,ref,id:id,old:d);if(v=='delete')_delete(context,ref,id);},itemBuilder:(_)=>const [PopupMenuItem(value:'edit',child:Text('Edit')),PopupMenuItem(value:'delete',child:Text('Delete'))])));
+      trailing:isOwner ? PopupMenuButton<String>(onSelected:(v){if(v=='edit')_edit(context,ref,id:id,old:d);if(v=='delete')_delete(context,ref,id);},itemBuilder:(_)=>const [PopupMenuItem(value:'edit',child:Text('Edit')),PopupMenuItem(value:'delete',child:Text('Delete'))]) : null));
     });
    }));
  }
