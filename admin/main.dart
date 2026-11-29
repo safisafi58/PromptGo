@@ -601,7 +601,7 @@ class _AdminHomeState extends State<AdminHome> {
                               final id = post['id'].toString();
                               final data = post['data'] as Map<dynamic, dynamic>;
                               if (value == 'edit') editPrompt(context, ref, id: id, old: data);
-                              if (value == 'delete') deletePrompt(context, ref, id);
+                              if (value == 'delete') deletePrompt(context, ref, id, isOwner: isOwner);
                             },
                             itemBuilder: (_) => const [
                               PopupMenuItem(value: 'edit', child: ListTile(dense: true, leading: Icon(Icons.edit_outlined), title: Text('Edit'))),
@@ -1086,7 +1086,17 @@ Future<void> editPrompt(BuildContext context, DatabaseReference ref, {String? id
   imageUrl.dispose();
 }
 
-Future<void> deletePrompt(BuildContext context, DatabaseReference ref, String id) async {
+Future<void> deletePrompt(BuildContext context, DatabaseReference ref, String id, {required bool isOwner}) async {
+  if (!isOwner) {
+    final snapshot = await ref.child(id).get();
+    final data = snapshot.value;
+    final ownerUid = data is Map ? (data['createdByUid'] ?? '').toString() : '';
+    final currentUid = Supabase.instance.client.auth.currentUser?.id ?? '';
+    if (ownerUid.isEmpty || ownerUid != currentUid) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('You can delete only prompts created by your account.')));
+      return;
+    }
+  }
   final confirmed = await showDialog<bool>(context: context, builder: (dialogContext) => AlertDialog(
     title: const Text('Delete prompt?'),
     content: const Text('This prompt will be permanently removed.'),
@@ -1155,9 +1165,20 @@ class AdminShortPromptsPage extends StatelessWidget {
   title.dispose();content.dispose();image.dispose();
  }
  Future<void> _delete(BuildContext context,DatabaseReference ref,String id) async {
+  if (!isOwner) {
+   final snapshot = await ref.child(id).get();
+   final data = snapshot.value;
+   final ownerUid = data is Map ? (data['createdByUid'] ?? '').toString() : '';
+   final currentUid = Supabase.instance.client.auth.currentUser?.id ?? '';
+   if (ownerUid.isEmpty || ownerUid != currentUid) {
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('You can delete only short prompts created by your account.')));
+    return;
+   }
+  }
   final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Delete short prompt?'),content:const Text('This short prompt will be removed from the User app.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Delete'))]));
   if(yes==true)await ref.child(id).remove();
  }
+
  @override Widget build(BuildContext context){
   final ref=FirebaseDatabase.instance.ref('shortPrompts');
   return Scaffold(appBar:AppBar(title:const Text('Short Prompts')),floatingActionButton:FloatingActionButton.extended(onPressed:()=>_edit(context,ref),icon:const Icon(Icons.add),label:const Text('New short prompt')),
