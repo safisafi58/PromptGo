@@ -35,11 +35,15 @@ class PromptGoAds with WidgetsBindingObserver {
   bool _showingAppOpen = false;
   bool _wasBackgrounded = false;
 
+  // Temporarily disabled while diagnosing the Android startup crash.
+  // This completes the readiness future so ad widgets remain non-blocking.
+  static const bool enabled = false;
+
   Future<void> initialize() async {
     if (_initialized) return;
     _initialized = true;
-    if (!Platform.isAndroid) {
-      _ready.complete(false);
+    if (!enabled || !Platform.isAndroid) {
+      if (!_ready.isCompleted) _ready.complete(false);
       return;
     }
     try {
