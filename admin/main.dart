@@ -954,6 +954,31 @@ class _AdminReportsPageState extends State<AdminReportsPage> {
     await _load();
   }
 
+  Future<void> _deleteReport(Map<String,dynamic> report) async {
+    if (!widget.isOwner) return;
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete report?'),
+        content: const Text('This report will be permanently deleted.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
+        ],
+      ),
+    );
+    if (yes != true) return;
+    try {
+      await AdminApi.call('delete_report', {'id': report['id']});
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Report deleted.')));
+        await _load();
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not delete report: $e')));
+    }
+  }
+
   @override
   void dispose() { subject.dispose(); message.dispose(); super.dispose(); }
 
@@ -988,10 +1013,14 @@ class _AdminReportsPageState extends State<AdminReportsPage> {
             Row(children: [
               Text('Status: ${r['status']}', style: const TextStyle(fontWeight: FontWeight.w700)),
               const Spacer(),
-              PopupMenuButton<String>(onSelected: (v) => _status(r, v), itemBuilder: (_) => const [
+              PopupMenuButton<String>(onSelected: (v) {
+                if (v == 'delete') { _deleteReport(r); } else { _status(r, v); }
+              }, itemBuilder: (_) => const [
                 PopupMenuItem(value: 'new', child: Text('New')),
                 PopupMenuItem(value: 'reviewed', child: Text('Reviewed')),
                 PopupMenuItem(value: 'resolved', child: Text('Resolved')),
+                PopupMenuDivider(),
+                PopupMenuItem(value: 'delete', child: Text('Delete report')),
               ]),
             ]),
           ])));
