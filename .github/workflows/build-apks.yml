@@ -81,19 +81,21 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import re
           manifest = Path("admin_app/android/app/src/main/AndroidManifest.xml")
           content = manifest.read_text()
-          marker = "            <category android:name=\"android.intent.category.LAUNCHER\" />"
-          deep_link = """            <intent-filter>
-                          <action android:name="android.intent.action.VIEW" />
-                          <category android:name="android.intent.category.DEFAULT" />
-                          <category android:name="android.intent.category.BROWSABLE" />
-                          <data android:scheme="com.promptgo.admin" android:host="login-callback" />
-                      </intent-filter>"""
           if "android:host=\"login-callback\"" not in content:
-              if marker not in content:
-                  raise SystemExit("Could not find Admin launcher intent filter in AndroidManifest.xml")
-              content = content.replace(marker, marker + "\\n" + deep_link, 1)
+              deep_link = """                <intent-filter>
+                              <action android:name="android.intent.action.VIEW" />
+                              <category android:name="android.intent.category.DEFAULT" />
+                              <category android:name="android.intent.category.BROWSABLE" />
+                              <data android:scheme="com.promptgo.admin" android:host="login-callback" />
+                          </intent-filter>
+              """
+              pattern = r'(<activity\\b(?=[^>]*android:name="\\.MainActivity")[\\s\\S]*?)(</activity>)'
+              content, count = re.subn(pattern, lambda m: m.group(1) + deep_link + m.group(2), content, count=1)
+              if count != 1:
+                  raise SystemExit("Could not find Flutter MainActivity to add invitation deep link")
               manifest.write_text(content)
           PY
 
