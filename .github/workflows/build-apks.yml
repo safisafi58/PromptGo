@@ -104,15 +104,20 @@ jobs:
         shell: bash
         run: |
           set -e
-          flutter create --platforms=android --org com.promptgo --project-name promptgo user_app
+          flutter create --platforms=android --org com.promptgo --project-name safi user_app
           sed -i 's/android:label="[^"]*"/android:label="PromptGo"/' user_app/android/app/src/main/AndroidManifest.xml
           if [ -f user_app/android/app/build.gradle.kts ]; then
+            sed -i 's/namespace = "[^"]*"/namespace = "com.promptgo.safi"/' user_app/android/app/build.gradle.kts
             sed -i 's/applicationId = "[^"]*"/applicationId = "com.promptgo.safi"/' user_app/android/app/build.gradle.kts
             sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 24/' user_app/android/app/build.gradle.kts
           else
+            sed -i 's/namespace "[^"]*"/namespace "com.promptgo.safi"/' user_app/android/app/build.gradle
             sed -i 's/applicationId "[^"]*"/applicationId "com.promptgo.safi"/' user_app/android/app/build.gradle
             sed -i 's/minSdkVersion flutter.minSdkVersion/minSdkVersion 24/' user_app/android/app/build.gradle
           fi
+          # Verify the generated Android host uses the same package as the installed app.
+          test -f user_app/android/app/src/main/kotlin/com/promptgo/safi/MainActivity.kt
+          grep -qF 'package com.promptgo.safi' user_app/android/app/src/main/kotlin/com/promptgo/safi/MainActivity.kt
           rm -rf user_app/test
           cp user/main.dart user_app/lib/main.dart
           cp user/pubspec.yaml user_app/pubspec.yaml
