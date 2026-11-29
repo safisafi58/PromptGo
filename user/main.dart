@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_database/firebase_database.dart';
+import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
@@ -13,13 +14,136 @@ import 'package:url_launcher/url_launcher.dart';
 
 
 
-// Ads are temporarily excluded from the User app while diagnosing native startup.
-class PromptGoAds {
+// Google test ad units. Replace with PromptGo's approved AdMob IDs before release.
+class PromptGoAds with WidgetsBindingObserver {
   PromptGoAds._();
   static final PromptGoAds instance = PromptGoAds._();
-  static const bool enabled = false;
-  Future<void> initialize() async {}
-  void showInterstitialIfReady() {}
+  static const bool enabled = true;
+  static const String _rewardedId = 'ca-app-pub-3940256099942544/5224354917';
+  static const String _interstitialId = 'ca-app-pub-3940256099942544/1033173712';
+  static const String _appOpenId = 'ca-app-pub-3940256099942544/9257395921';
+  RewardedAd? _rewarded;
+  InterstitialAd? _interstitial;
+  AppOpenAd? _appOpen;
+  Future<void>? _rewardedLoading;
+  int _clickCount = 0;
+  bool _wasBackgrounded = false;
+  bool _appOpenShowing = false;
+  bool _initialized = false;
+
+  Future<void> initialize() async {
+    if (_initialized) return;
+    _initialized = true;
+    WidgetsBinding.instance.addObserver(this);
+    try {
+      await MobileAds.instance.initialize();
+      unawaited(_loadRewarded());
+      _loadInterstitial();
+      _loadAppOpen();
+    } catch (e) { debugPrint('AdMob initialization failed: $e'); }
+  }
+
+  Future<void> _loadRewarded() {
+    if (_rewarded != null) return Future<void>.value();
+    if (_rewardedLoading != null) return _rewardedLoading!;
+    final done = Completer<void>();
+    _rewardedLoading = done.future;
+    RewardedAd.load(
+      adUnitId: _rewardedId,
+      request: const AdRequest(),
+      rewardedAdLoadCallback: RewardedAdLoadCallback(
+        onAdLoaded: (ad) { _rewarded = ad; _rewardedLoading = null; done.complete(); },
+        onAdFailedToLoad: (error) { debugPrint('Rewarded load failed: $error'); _rewardedLoading = null; done.complete(); },
+      ),
+    );
+    return done.future;
+  }
+
+  Future<bool> showRewarded() async {
+    if (_rewarded == null) {
+      await _loadRewarded().timeout(const Duration(seconds: 12), onTimeout: () {});
+    }
+    final ad = _rewarded;
+    if (ad == null) return false;
+    _rewarded = null;
+    var earned = false;
+    final done = Completer<bool>();
+    ad.fullScreenContentCallback = FullScreenContentCallback(
+      onAdDismissedFullScreenContent: (ad) { ad.dispose(); unawaited(_loadRewarded()); if (!done.isCompleted) done.complete(earned); },
+      onAdFailedToShowFullScreenContent: (ad, error) { debugPrint('Rewarded show failed: $error'); ad.dispose(); unawaited(_loadRewarded()); if (!done.isCompleted) done.complete(false); },
+    );
+    ad.show(onUserEarnedReward: (_, reward) { earned = true; });
+    return done.future;
+  }
+
+  void _loadInterstitial() {
+    if (_interstitial != null) return;
+    InterstitialAd.load(
+      adUnitId: _interstitialId,
+      request: const AdRequest(),
+      adLoadCallback: InterstitialAdLoadCallback(
+        onAdLoaded: (ad) => _interstitial = ad,
+        onAdFailedToLoad: (error) => debugPrint('Interstitial load failed: $error'),
+      ),
+    );
+  }
+
+  Future<void> onUserClick() async {
+    _clickCount++;
+    if (_clickCount < 3) return;
+    _clickCount = 0;
+    final ad = _interstitial;
+    if (ad == null) { _loadInterstitial(); return; }
+    _interstitial = null;
+    final done = Completer<void>();
+    ad.fullScreenContentCallback = FullScreenContentCallback(
+      onAdDismissedFullScreenContent: (ad) { ad.dispose(); _loadInterstitial(); if (!done.isCompleted) done.complete(); },
+      onAdFailedToShowFullScreenContent: (ad, error) { debugPrint('Interstitial show failed: $error'); ad.dispose(); _loadInterstitial(); if (!done.isCompleted) done.complete(); },
+    );
+    ad.show();
+    await done.future;
+  }
+
+  void _loadAppOpen() {
+    if (_appOpen != null) return;
+    AppOpenAd.load(
+      adUnitId: _appOpenId,
+      request: const AdRequest(),
+      adLoadCallback: AppOpenAdLoadCallback(
+        onAdLoaded: (ad) => _appOpen = ad,
+        onAdFailedToLoad: (error) => debugPrint('App-open load failed: $error'),
+      ),
+    );
+  }
+
+  void _showAppOpen() {
+    if (_appOpenShowing || _appOpen == null) { _loadAppOpen(); return; }
+    final ad = _appOpen!;
+    _appOpen = null;
+    _appOpenShowing = true;
+    ad.fullScreenContentCallback = FullScreenContentCallback(
+      onAdDismissedFullScreenContent: (ad) { ad.dispose(); _appOpenShowing = false; _loadAppOpen(); },
+      onAdFailedToShowFullScreenContent: (ad, error) { debugPrint('App-open show failed: $error'); ad.dispose(); _appOpenShowing = false; _loadAppOpen(); },
+    );
+    ad.show();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.inactive) {
+      _wasBackgrounded = true;
+    } else if (state == AppLifecycleState.resumed && _wasBackgrounded) {
+      _wasBackgrounded = false;
+      _showAppOpen();
+    }
+  }
+
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _rewarded?.dispose();
+    _interstitial?.dispose();
+    _appOpen?.dispose();
+  }
 }
 
 class PromptGoBannerAd extends StatelessWidget {
@@ -573,12 +697,13 @@ class _PromptLibraryState extends State<PromptLibrary> {
               separatorBuilder: (_, __) => const SizedBox(width: 8),
               itemBuilder: (context, index) {
                 final category = promptCategories[index];
-                return ChoiceChip(label: Text(category), selected: selectedCategory == category, onSelected: (_) {
+                return ChoiceChip(label: Text(category), selected: selectedCategory == category, onSelected: (_) async {
+                  await PromptGoAds.instance.onUserClick();
+                  if (!context.mounted) return;
                   if (category == 'Short Prompts') {
                     Navigator.push(context, MaterialPageRoute(builder: (_) => const ShortPromptsPage()));
                   } else {
                     setState(() => selectedCategory = category);
-                    PromptGoAds.instance.showInterstitialIfReady();
                   }
                 });
               },
@@ -603,7 +728,7 @@ class _PromptLibraryState extends State<PromptLibrary> {
                     final id = p['id'] as String;
                     final favorite = favoriteIds.contains(id);
                     final imageUrl = (p['imageUrl'] ?? '').toString();
-                    return Card(clipBehavior: Clip.antiAlias, child: InkWell(onTap: () => _showDetails(context, p), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    return Card(clipBehavior: Clip.antiAlias, child: InkWell(onTap: () async { await PromptGoAds.instance.onUserClick(); if (context.mounted) _showDetails(context, p); }, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Expanded(child: Stack(fit: StackFit.expand, children: [
                         if (imageUrl.isNotEmpty) Container(color: Theme.of(context).colorScheme.surfaceContainerHighest, alignment: Alignment.center, child: Image.network(imageUrl, width: double.infinity, height: double.infinity, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.broken_image_outlined))) else Container(color: Theme.of(context).colorScheme.surfaceContainerHighest, child: const Icon(Icons.image_outlined, size: 42)),
                         Positioned(right: 4, top: 4, child: CircleAvatar(backgroundColor: Colors.black45, radius: 17, child: IconButton(padding: EdgeInsets.zero, iconSize: 18, onPressed: () => _toggleFavorite(id), icon: Icon(favorite ? Icons.favorite : Icons.favorite_border, color: Colors.white)))),
@@ -824,7 +949,7 @@ class ShortPromptsPage extends StatelessWidget {
      ],
      Row(children:[Icon(Icons.bolt_rounded,color:Theme.of(context).colorScheme.primary),const SizedBox(width:8),Expanded(child:Text(title,style:const TextStyle(fontSize:17,fontWeight:FontWeight.w900)))]),
      const SizedBox(height:10),SelectableText(content,style:const TextStyle(height:1.5,fontSize:14)),const SizedBox(height:12),
-     Align(alignment:Alignment.centerRight,child:FilledButton.tonalIcon(onPressed:content.isEmpty?null:()async{await Clipboard.setData(ClipboardData(text:content));if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Short prompt copied')));},icon:const Icon(Icons.copy_rounded,size:18),label:const Text('Copy prompt'))),
+     Align(alignment:Alignment.centerRight,child:FilledButton.tonalIcon(onPressed:content.isEmpty?null:()async{final earned=await PromptGoAds.instance.showRewarded();if(!earned){if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Watch the full rewarded ad to copy this prompt.')));return;}await Clipboard.setData(ClipboardData(text:content));if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Short prompt copied')));},icon:const Icon(Icons.copy_rounded,size:18),label:const Text('Copy prompt'))),
     ])));
    });
   }));
@@ -881,7 +1006,7 @@ class _PromptDetailPageState extends State<PromptDetailPage> {
       const SizedBox(height: 10),
       if (!_typingComplete) Row(children: [const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)), const SizedBox(width: 9), Text('Preparing prompt...', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))]),
       const SizedBox(height: 18),
-      SizedBox(height: 52, child: FilledButton.icon(onPressed: _typingComplete && fullText.isNotEmpty ? () async { await Clipboard.setData(ClipboardData(text: fullText)); if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Prompt copied successfully'))); } : null, icon: const Icon(Icons.copy_rounded), label: const Text('Copy prompt'))),
+      SizedBox(height: 52, child: FilledButton.icon(onPressed: _typingComplete && fullText.isNotEmpty ? () async { final earned = await PromptGoAds.instance.showRewarded(); if (!earned) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Watch the full rewarded ad to copy this prompt.'))); return; } await Clipboard.setData(ClipboardData(text: fullText)); if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Prompt copied successfully'))); } : null, icon: const Icon(Icons.copy_rounded), label: const Text('Copy prompt'))),
     ]));
   }
 }
