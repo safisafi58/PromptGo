@@ -1384,14 +1384,15 @@ class PrivacyPolicyPage extends StatelessWidget {
     appBar: AppBar(title: const Text('Privacy Policy')),
     body: ListView(padding: const EdgeInsets.all(20), children: [
       const Text('PromptGo Privacy Policy', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900)),
-      Card(child: ListTile(
-        leading: const Icon(Icons.privacy_tip_outlined),
-        title: const Text('Advertising privacy choices'),
-        subtitle: const Text('Review or change your Google advertising consent choices.'),
-        onTap: () => ConsentForm.showPrivacyOptionsForm((error) {
-          if (error != null) debugPrint('PromptGo privacy options: $error');
-        }),
-      )),
+      if (PromptGoAds.enabled)
+        Card(child: ListTile(
+          leading: const Icon(Icons.privacy_tip_outlined),
+          title: const Text('Advertising privacy choices'),
+          subtitle: const Text('Review or change your Google advertising consent choices.'),
+          onTap: () => ConsentForm.showPrivacyOptionsForm((error) {
+            if (error != null) debugPrint('PromptGo privacy options: $error');
+          }),
+        )),
       const SizedBox(height: 8),
       const Text('Effective date: November 4, 2026'),
       _section('1. About PromptGo', 'PromptGo is an online AI prompt library. You can browse prompt posts, save favorites on your device, receive optional new-post notifications, and view creator information. PromptGo does not require you to create an account.'),
