@@ -4,13 +4,6 @@ name: Build PromptGo APKs and AABs
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
-    paths:
-      - '.github/workflows/build-apks.yml'
-      - 'admin/**'
-      - 'user/**'
 
 permissions:
   contents: read
