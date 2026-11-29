@@ -826,7 +826,8 @@ Future<void> deletePrompt(BuildContext context, DatabaseReference ref, String id
 
 
 class AdminShortPromptsPage extends StatelessWidget {
- const AdminShortPromptsPage({super.key});
+ final bool isOwner;
+ const AdminShortPromptsPage({super.key, this.isOwner = false});
  Future<void> _edit(BuildContext context, DatabaseReference ref, {String? id, Map<dynamic,dynamic>? old}) async {
   final title=TextEditingController(text:(old?['title']??'').toString());
   final content=TextEditingController(text:(old?['content']??'').toString());
