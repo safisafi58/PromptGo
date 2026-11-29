@@ -167,7 +167,7 @@ class AdminGate extends StatelessWidget {
           if (access.hasError || access.data?['ok'] != true) {
             return AdminAccessDenied(message: (access.data?['error'] ?? access.error ?? 'This account has no admin access.').toString());
           }
-          return AdminHome(isOwner: access.data?['role'] == 'owner');
+          return AdminHome(isOwner: access.data?['role'] == 'owner', initialNotifications: (access.data?['notifications'] as List? ?? const []));
         },
       );
     },
@@ -420,9 +420,42 @@ class _AdminAdsPageState extends State<AdminAdsPage> {
   );
 }
 
-class AdminHome extends StatelessWidget {
+class AdminHome extends StatefulWidget {
   final bool isOwner;
-  const AdminHome({super.key, this.isOwner = false});
+  final List<dynamic> initialNotifications;
+  const AdminHome({super.key, this.isOwner = false, this.initialNotifications = const []});
+  @override
+  State<AdminHome> createState() => _AdminHomeState();
+}
+
+class _AdminHomeState extends State<AdminHome> {
+  bool get isOwner => widget.isOwner;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _showStartupNotifications());
+  }
+
+  Future<void> _showStartupNotifications() async {
+    if (!mounted || widget.initialNotifications.isEmpty) return;
+    final items = widget.initialNotifications.whereType<Map>().toList();
+    await showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('New notifications'),
+      content: SizedBox(width: 420, child: SingleChildScrollView(child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: items.map((n) => ListTile(
+          leading: const Icon(Icons.notifications_active_outlined),
+          title: Text((n['title'] ?? '').toString()),
+          subtitle: Text((n['message'] ?? '').toString()),
+        )).toList(),
+      ))),
+      actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))],
+    ));
+    for (final n in items) {
+      try { await AdminApi.call('mark_notification_read', {'id': n['id']}); } catch (_) {}
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -435,7 +468,8 @@ class AdminHome extends StatelessWidget {
           accountEmail: Text(Supabase.instance.client.auth.currentUser?.email ?? 'Admin account'),
           currentAccountPicture: const CircleAvatar(child: Icon(Icons.admin_panel_settings_rounded, size: 30)),
         ),
-        ListTile(leading: const Icon(Icons.person_outline), title: const Text('Admin profile'), subtitle: Text('UID: ${Supabase.instance.client.auth.currentUser?.id ?? 'Unavailable'}')),
+        ListTile(leading: const Icon(Icons.person_outline), title: const Text('Admin profile'), subtitle: const Text('Edit your personal details'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => AdminProfilePage(isOwner: isOwner))); }),
+        ListTile(leading: const Icon(Icons.report_problem_outlined), title: Text(isOwner ? 'Admin reports' : 'Report a problem'), subtitle: Text(isOwner ? 'View reports from secondary admins' : 'Send a report to the primary admin'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => AdminReportsPage(isOwner: isOwner))); }),
         if (isOwner) ListTile(leading: const Icon(Icons.admin_panel_settings_outlined), title: const Text('Manage Admins'), subtitle: const Text('Only the primary admin can add or remove admins'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminAccountsPage())); }),
         ListTile(leading: const Icon(Icons.short_text_rounded), title: const Text('Short Prompts'), subtitle: const Text('Manage short title-and-prompt cards'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminShortPromptsPage())); }),
         ListTile(leading: const Icon(Icons.campaign_outlined), title: const Text('Advertisements'), subtitle: const Text('Create, schedule, edit or remove ads'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminAdsPage())); }),
@@ -679,6 +713,7 @@ Future<void> addTelegramPrompt(BuildContext context, DatabaseReference ref) asyn
                   'isTrending': trending,
                   'createdAt': ServerValue.timestamp,
                   'updatedAt': ServerValue.timestamp,
+                  ...currentAdminAttribution(),
                 };
                 await ref.push().set(data);
                 if (dialogContext.mounted) Navigator.pop(dialogContext);
@@ -699,6 +734,248 @@ Future<void> addTelegramPrompt(BuildContext context, DatabaseReference ref) asyn
   );
   link.dispose();
   title.dispose();
+}
+
+
+class AdminApi {
+  static Future<Map<String, dynamic>> call(String action, [Map<String, dynamic>? values]) async {
+    final session = Supabase.instance.client.auth.currentSession;
+    if (session == null) throw Exception('Please sign in again.');
+    final response = await Supabase.instance.client.functions.invoke(
+      'promptgo-admin',
+      body: {'action': action, ...?values},
+      headers: {'Authorization': 'Bearer ${session.accessToken}'},
+    );
+    if (response.data is Map) {
+      final data = Map<String, dynamic>.from(response.data as Map);
+      if (response.status >= 400 || data['ok'] == false) {
+        throw Exception(data['error'] ?? 'Admin request failed.');
+      }
+      return data;
+    }
+    throw Exception('Unexpected server response.');
+  }
+}
+
+class AdminProfilePage extends StatefulWidget {
+  final bool isOwner;
+  final String? targetUserId;
+  final Map<String, dynamic>? initialProfile;
+  const AdminProfilePage({super.key, required this.isOwner, this.targetUserId, this.initialProfile});
+  @override
+  State<AdminProfilePage> createState() => _AdminProfilePageState();
+}
+
+class _AdminProfilePageState extends State<AdminProfilePage> {
+  final first = TextEditingController();
+  final last = TextEditingController();
+  final age = TextEditingController();
+  final phone = TextEditingController();
+  final whatsapp = TextEditingController();
+  final email = TextEditingController();
+  final avatar = TextEditingController();
+  bool loading = true, saving = false;
+  String? error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final profile = widget.initialProfile ?? (await AdminApi.call('get_my_profile'))['profile'] as Map;
+      first.text = (profile['first_name'] ?? '').toString();
+      last.text = (profile['last_name'] ?? '').toString();
+      age.text = (profile['age'] ?? '').toString();
+      phone.text = (profile['phone'] ?? '').toString();
+      whatsapp.text = (profile['whatsapp'] ?? '').toString();
+      email.text = (profile['email'] ?? Supabase.instance.client.auth.currentUser?.email ?? '').toString();
+      avatar.text = (profile['avatar_url'] ?? '').toString();
+      if (mounted) setState(() => loading = false);
+    } catch (e) {
+      if (mounted) setState(() { error = e.toString(); loading = false; });
+    }
+  }
+
+  Future<void> _pickPhoto() async {
+    final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 82, maxWidth: 1000);
+    if (picked == null) return;
+    setState(() => saving = true);
+    try {
+      final path = 'admin-profiles/${widget.targetUserId ?? Supabase.instance.client.auth.currentUser!.id}/${DateTime.now().millisecondsSinceEpoch}.jpg';
+      final storage = Supabase.instance.client.storage.from('promptgo-media');
+      await storage.uploadBinary(path, await picked.readAsBytes(), fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: true));
+      avatar.text = storage.getPublicUrl(path);
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Photo upload failed: $e')));
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
+  }
+
+  Future<void> _save() async {
+    setState(() => saving = true);
+    try {
+      final values = <String, dynamic>{
+        'first_name': first.text.trim(), 'last_name': last.text.trim(),
+        'email': email.text.trim(), 'avatar_url': avatar.text.trim(),
+        if (widget.isOwner) ...{
+          'age': int.tryParse(age.text.trim()), 'phone': phone.text.trim(), 'whatsapp': whatsapp.text.trim(),
+        },
+        if (widget.targetUserId != null) 'target_user_id': widget.targetUserId,
+      };
+      await AdminApi.call('update_profile', values);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profile saved successfully.')));
+        Navigator.pop(context);
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not save profile: $e')));
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    first.dispose(); last.dispose(); age.dispose(); phone.dispose(); whatsapp.dispose(); email.dispose(); avatar.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Admin profile')),
+    body: loading ? const Center(child: CircularProgressIndicator()) : error != null
+      ? Center(child: Text(error!))
+      : ListView(padding: const EdgeInsets.all(18), children: [
+        Center(child: Column(children: [
+          CircleAvatar(radius: 48, backgroundImage: avatar.text.startsWith('http') ? NetworkImage(avatar.text) : null,
+            child: avatar.text.isEmpty ? const Icon(Icons.person, size: 44) : null),
+          TextButton.icon(onPressed: saving ? null : _pickPhoto, icon: const Icon(Icons.photo_camera_outlined), label: const Text('Change profile photo')),
+        ])),
+        TextField(controller: first, decoration: const InputDecoration(labelText: 'First name')),
+        const SizedBox(height: 10),
+        TextField(controller: last, decoration: const InputDecoration(labelText: 'Last name')),
+        const SizedBox(height: 10),
+        TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email address')),
+        if (widget.isOwner) ...[
+          const SizedBox(height: 10),
+          TextField(controller: age, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Age')),
+          const SizedBox(height: 10),
+          TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Phone number')),
+          const SizedBox(height: 10),
+          TextField(controller: whatsapp, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'WhatsApp number')),
+        ],
+        const SizedBox(height: 22),
+        FilledButton.icon(onPressed: saving ? null : _save, icon: const Icon(Icons.save_outlined),
+          label: Text(saving ? 'Saving...' : 'Save profile')),
+      ]),
+  );
+}
+
+class AdminReportsPage extends StatefulWidget {
+  final bool isOwner;
+  const AdminReportsPage({super.key, required this.isOwner});
+  @override
+  State<AdminReportsPage> createState() => _AdminReportsPageState();
+}
+
+class _AdminReportsPageState extends State<AdminReportsPage> {
+  final subject = TextEditingController();
+  final message = TextEditingController();
+  bool busy = false, loading = true;
+  String? error;
+  List<Map<String, dynamic>> reports = [];
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.isOwner) _load();
+    else loading = false;
+  }
+
+  Future<void> _load() async {
+    setState(() { loading = true; error = null; });
+    try {
+      final data = await AdminApi.call('list_reports');
+      reports = (data['reports'] as List? ?? []).whereType<Map>().map((e) => Map<String,dynamic>.from(e)).toList();
+    } catch (e) { error = e.toString(); }
+    if (mounted) setState(() => loading = false);
+  }
+
+  Future<void> _submit() async {
+    setState(() => busy = true);
+    try {
+      final result = await AdminApi.call('submit_report', {'subject': subject.text.trim(), 'message': message.text.trim()});
+      if (mounted) {
+        subject.clear(); message.clear();
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text((result['message'] ?? 'Report submitted.').toString())));
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Report failed: $e')));
+    } finally { if (mounted) setState(() => busy = false); }
+  }
+
+  Future<void> _status(Map<String,dynamic> report, String status) async {
+    await AdminApi.call('update_report_status', {'id': report['id'], 'status': status});
+    await _load();
+  }
+
+  @override
+  void dispose() { subject.dispose(); message.dispose(); super.dispose(); }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.isOwner) return Scaffold(
+      appBar: AppBar(title: const Text('Report a problem')),
+      body: ListView(padding: const EdgeInsets.all(18), children: [
+        const Text('Send a report directly to the primary admin. You can describe a problem or request help.'),
+        const SizedBox(height: 14),
+        TextField(controller: subject, decoration: const InputDecoration(labelText: 'Subject')),
+        const SizedBox(height: 12),
+        TextField(controller: message, minLines: 5, maxLines: 10, decoration: const InputDecoration(labelText: 'Describe the problem')),
+        const SizedBox(height: 18),
+        FilledButton.icon(onPressed: busy || subject.text.trim().isEmpty || message.text.trim().isEmpty ? null : _submit,
+          icon: const Icon(Icons.send_outlined), label: Text(busy ? 'Sending...' : 'Send report')),
+      ]),
+    );
+    return Scaffold(
+      appBar: AppBar(title: const Text('Admin reports'), actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh))]),
+      body: loading ? const Center(child: CircularProgressIndicator()) : error != null
+        ? Center(child: Text(error!))
+        : reports.isEmpty ? const Center(child: Text('No reports received yet.'))
+        : ListView.builder(padding: const EdgeInsets.all(12), itemCount: reports.length, itemBuilder: (context, index) {
+          final r = reports[index];
+          return Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text((r['subject'] ?? '').toString(), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
+            Text((r['sender_email'] ?? '').toString(), style: Theme.of(context).textTheme.bodySmall),
+            const SizedBox(height: 8),
+            Text((r['message'] ?? '').toString()),
+            const SizedBox(height: 10),
+            Row(children: [
+              Text('Status: ${r['status']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+              const Spacer(),
+              PopupMenuButton<String>(onSelected: (v) => _status(r, v), itemBuilder: (_) => const [
+                PopupMenuItem(value: 'new', child: Text('New')),
+                PopupMenuItem(value: 'reviewed', child: Text('Reviewed')),
+                PopupMenuItem(value: 'resolved', child: Text('Resolved')),
+              ]),
+            ]),
+          ])));
+        }),
+    );
+  }
+}
+
+
+Map<String, Object?> currentAdminAttribution() {
+  final user = Supabase.instance.client.auth.currentUser;
+  final email = user?.email ?? '';
+  final meta = user?.userMetadata ?? const <String, dynamic>{};
+  final name = (meta['full_name'] ?? meta['name'] ?? email.split('@').first).toString();
+  return {'createdByUid': user?.id ?? '', 'createdByEmail': email, 'createdByName': name};
 }
 
 Future<void> editPrompt(BuildContext context, DatabaseReference ref, {String? id, Map<dynamic, dynamic>? old}) async {
@@ -762,6 +1039,7 @@ Future<void> editPrompt(BuildContext context, DatabaseReference ref, {String? id
           'isTrending': trending,
           'createdAt': old?['createdAt'] ?? ServerValue.timestamp,
           'updatedAt': ServerValue.timestamp,
+          if (id == null) ...currentAdminAttribution(),
         };
         try {
           if (id == null) { await ref.push().set(data); } else { await ref.child(id).update(data); }
@@ -1203,9 +1481,10 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
         if (admins.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Text('No additional admins yet.', textAlign: TextAlign.center)),
         for (final admin in admins)
           Card(child: Padding(padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            ListTile(contentPadding: EdgeInsets.zero, leading: CircleAvatar(child: Icon(admin['is_active'] == true ? Icons.admin_panel_settings_outlined : Icons.person_off_outlined)), title: Text((admin['email'] ?? '').toString(), style: const TextStyle(fontWeight: FontWeight.w800)), subtitle: Text('Created: ${admin['created_at'] ?? '—'}'), trailing: PopupMenuButton<String>(onSelected: (v) { if (v == 'delete') _removeAdmin((admin['email'] ?? '').toString()); }, itemBuilder: (_) => const [PopupMenuItem(value: 'delete', child: Text('Delete account'))])),
+            ListTile(contentPadding: EdgeInsets.zero, leading: CircleAvatar(backgroundImage: (admin['avatar_url'] ?? '').toString().startsWith('http') ? NetworkImage(admin['avatar_url'].toString()) : null, child: (admin['avatar_url'] ?? '').toString().isEmpty ? Icon(admin['is_active'] == true ? Icons.admin_panel_settings_outlined : Icons.person_off_outlined) : null), title: Row(children: [Expanded(child: Text('${admin['first_name'] ?? ''} ${admin['last_name'] ?? ''}'.trim().isEmpty ? (admin['email'] ?? '').toString() : '${admin['first_name'] ?? ''} ${admin['last_name'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w800))), if (admin['is_verified'] == true) const Padding(padding: EdgeInsets.only(left: 5), child: Icon(Icons.verified, color: Color(0xff1687ff), size: 19))]), subtitle: Text('${admin['email'] ?? ''} • Created: ${admin['created_at'] ?? '—'}'), trailing: PopupMenuButton<String>(onSelected: (v) { if (v == 'delete') _removeAdmin((admin['email'] ?? '').toString()); if (v == 'profile') Navigator.push(context, MaterialPageRoute(builder: (_) => AdminProfilePage(isOwner: true, targetUserId: admin['user_id'], initialProfile: admin))); }, itemBuilder: (_) => const [PopupMenuItem(value: 'profile', child: Text('Edit profile')), PopupMenuItem(value: 'delete', child: Text('Delete account'))])),
             SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Admin access'), subtitle: Text(admin['is_active'] == true ? 'Active' : 'Deactivated'), value: admin['is_active'] == true, onChanged: (v) => _setAdminFlag((admin['email'] ?? '').toString(), 'set_admin_active', v)),
             SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Email verified'), subtitle: Text(admin['email_verified'] == true ? 'Verified' : 'Not verified'), value: admin['email_verified'] == true, onChanged: (v) => _setAdminFlag((admin['email'] ?? '').toString(), 'set_admin_verified', v)),
+            SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Blue verified tick'), subtitle: Text(admin['is_verified'] == true ? 'Blue tick visible beside name' : 'No blue tick'), value: admin['is_verified'] == true, onChanged: (v) => _setAdminFlag((admin['email'] ?? '').toString(), 'set_admin_verified', v)),
           ]))),
       ]),
   );
