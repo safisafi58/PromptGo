@@ -775,6 +775,7 @@ class _AdminProfilePageState extends State<AdminProfilePage> {
   final whatsapp = TextEditingController();
   final email = TextEditingController();
   final avatar = TextEditingController();
+  final password = TextEditingController();
   bool loading = true, saving = false;
   String? error;
 
@@ -823,6 +824,7 @@ class _AdminProfilePageState extends State<AdminProfilePage> {
         'first_name': first.text.trim(), 'last_name': last.text.trim(),
         'email': email.text.trim(), 'avatar_url': avatar.text.trim(),
         if (widget.isOwner) ...{
+          if (password.text.trim().isNotEmpty) 'password': password.text.trim(),
           'age': age.text.trim().isEmpty ? null : int.tryParse(age.text.trim()), 'phone': phone.text.trim(), 'whatsapp': whatsapp.text.trim(),
         },
         if (widget.targetUserId != null) 'target_user_id': widget.targetUserId,
@@ -841,7 +843,7 @@ class _AdminProfilePageState extends State<AdminProfilePage> {
 
   @override
   void dispose() {
-    first.dispose(); last.dispose(); age.dispose(); phone.dispose(); whatsapp.dispose(); email.dispose(); avatar.dispose();
+    first.dispose(); last.dispose(); age.dispose(); phone.dispose(); whatsapp.dispose(); email.dispose(); avatar.dispose(); password.dispose();
     super.dispose();
   }
 
@@ -868,6 +870,8 @@ class _AdminProfilePageState extends State<AdminProfilePage> {
           TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Phone number')),
           const SizedBox(height: 10),
           TextField(controller: whatsapp, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'WhatsApp number')),
+          const SizedBox(height: 10),
+          TextField(controller: password, obscureText: true, decoration: const InputDecoration(labelText: 'Set new password (optional; leave blank to keep current)')),
         ],
         const SizedBox(height: 22),
         FilledButton.icon(onPressed: saving ? null : _save, icon: const Icon(Icons.save_outlined),
