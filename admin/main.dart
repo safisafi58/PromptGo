@@ -1033,33 +1033,25 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
     final response = await Supabase.instance.client.functions.invoke(
       'promptgo-admin',
       body: {'action': action, ...?body},
-      headers: {'Authorization': 'Bearer ${session.accessToken}'},
+      headers: {'Authorization': 'Bearer \${session.accessToken}'},
     );
     if (response.data is Map) {
       final data = Map<String, dynamic>.from(response.data as Map);
-      if (response.status >= 400 || data['ok'] == false) {
-        throw Exception(data['error'] ?? 'Admin request failed.');
-      }
+      if (response.status >= 400 || data['ok'] == false) throw Exception(data['error'] ?? 'Admin request failed.');
       return data;
     }
     throw Exception('Unexpected server response.');
   }
 
   @override
-  void initState() {
-    super.initState();
-    _refresh();
-  }
+  void initState() { super.initState(); _refresh(); }
 
   Future<void> _refresh() async {
     if (mounted) setState(() { loading = true; error = null; });
     try {
       final result = await _invoke('list_admins');
       final rows = (result['admins'] as List? ?? []);
-      if (mounted) setState(() {
-        admins = rows.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
-        loading = false;
-      });
+      if (mounted) setState(() { admins = rows.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList(); loading = false; });
     } catch (e) {
       if (mounted) setState(() { error = e.toString(); loading = false; });
     }
@@ -1067,90 +1059,101 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
 
   Future<void> _addAdmin() async {
     final email = TextEditingController();
+    final password = TextEditingController();
     String? dialogError;
-    bool sending = false;
+    bool creating = false, hidePassword = true, emailVerified = true;
+    String? createdEmail, createdPassword;
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(builder: (context, setDialogState) => AlertDialog(
-        title: const Text('Add new admin'),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('Enter the new admin email. Supabase will send an invitation link to that address.'),
+        title: const Text('Create admin account'),
+        content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Text('Create the account here. No invitation email will be sent. Give the new admin these login details securely.'),
           const SizedBox(height: 14),
           TextField(controller: email, keyboardType: TextInputType.emailAddress, autocorrect: false, decoration: const InputDecoration(labelText: 'Admin email', prefixIcon: Icon(Icons.email_outlined))),
+          const SizedBox(height: 12),
+          TextField(controller: password, obscureText: hidePassword, decoration: InputDecoration(labelText: 'Temporary password (8+ characters)', prefixIcon: const Icon(Icons.lock_outline), suffixIcon: IconButton(onPressed: () => setDialogState(() => hidePassword = !hidePassword), icon: Icon(hidePassword ? Icons.visibility : Icons.visibility_off)))),
+          const SizedBox(height: 8),
+          CheckboxListTile(contentPadding: EdgeInsets.zero, value: emailVerified, onChanged: creating ? null : (v) => setDialogState(() => emailVerified = v == true), title: const Text('Mark email as verified'), subtitle: const Text('If disabled, this account cannot sign in until verified.'), controlAffinity: ListTileControlAffinity.leading),
           if (dialogError != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(dialogError!, style: const TextStyle(color: Colors.red))),
-        ]),
+        ])),
         actions: [
-          TextButton(onPressed: sending ? null : () => Navigator.pop(dialogContext), child: const Text('Cancel')),
-          FilledButton(
-            onPressed: sending ? null : () async {
-              setDialogState(() { sending = true; dialogError = null; });
-              try {
-                await _invoke('create_admin', {'email': email.text.trim()});
-                if (dialogContext.mounted) Navigator.pop(dialogContext);
-                if (mounted) ScaffoldMessenger.of(this.context).showSnackBar(const SnackBar(content: Text('Invitation sent to the new admin email.')));
-                await _refresh();
-              } catch (e) {
-                setDialogState(() { dialogError = e.toString(); sending = false; });
-              }
-            },
-            child: sending ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Send invitation'),
-          ),
+          TextButton(onPressed: creating ? null : () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+          FilledButton(onPressed: creating ? null : () async {
+            setDialogState(() { creating = true; dialogError = null; });
+            try {
+              await _invoke('create_admin', {'email': email.text.trim(), 'password': password.text, 'email_verified': emailVerified});
+              createdEmail = email.text.trim();
+              createdPassword = password.text;
+              if (dialogContext.mounted) Navigator.pop(dialogContext);
+              await _refresh();
+            } catch (e) {
+              setDialogState(() { dialogError = e.toString(); creating = false; });
+            }
+          }, child: creating ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Create account')),
         ],
       )),
     );
-    email.dispose();
+    email.dispose(); password.dispose();
+    if (createdEmail != null && mounted) {
+      await showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+        title: const Text('Admin account created'),
+        content: SelectableText('Email: $createdEmail\nPassword: $createdPassword\n\nCopy these details and give them to the new admin. The password is not saved in the admin list.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+          FilledButton.icon(onPressed: () {
+            Clipboard.setData(ClipboardData(text: 'Email: $createdEmail\nPassword: $createdPassword'));
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Login details copied.')));
+          }, icon: const Icon(Icons.copy), label: const Text('Copy login details')),
+        ],
+      ));
+    }
+  }
+
+  Future<void> _setAdminFlag(String email, String action, bool enabled) async {
+    try {
+      await _invoke(action, {'email': email, 'enabled': enabled});
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(action == 'set_admin_active' ? (enabled ? 'Admin activated.' : 'Admin deactivated.') : (enabled ? 'Email marked verified.' : 'Email verification removed.'))));
+      await _refresh();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not update admin: $e')));
+    }
   }
 
   Future<void> _removeAdmin(String email) async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Remove admin?'),
-        content: Text('Remove admin access for $email? Their account will be deleted from PromptGo Auth.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Remove')),
-        ],
-      ),
-    );
+    final confirm = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Delete admin account?'),
+      content: Text('Permanently delete the PromptGo Auth account for $email? This cannot be undone.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
+      ],
+    ));
     if (confirm != true) return;
     try {
       await _invoke('remove_admin', {'email': email});
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Admin access removed.')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Admin account deleted.')));
       await _refresh();
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not remove admin: $e')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not delete admin: $e')));
     }
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Manage Admins'), actions: [
-      IconButton(onPressed: loading ? null : _refresh, icon: const Icon(Icons.refresh)),
-    ]),
+    appBar: AppBar(title: const Text('Manage Admins'), actions: [IconButton(onPressed: loading ? null : _refresh, icon: const Icon(Icons.refresh))]),
     floatingActionButton: FloatingActionButton.extended(onPressed: _addAdmin, icon: const Icon(Icons.person_add_alt_1), label: const Text('Add Admin')),
-    body: loading
-      ? const Center(child: CircularProgressIndicator())
-      : error != null
-        ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text(error!, textAlign: TextAlign.center),
-            const SizedBox(height: 12),
-            FilledButton(onPressed: _refresh, child: const Text('Retry')),
-          ])))
-        : admins.isEmpty
-          ? const Center(child: Text('No additional admins yet.'))
-          : ListView(
-              padding: const EdgeInsets.all(14),
-              children: [
-                const Card(child: ListTile(leading: Icon(Icons.verified_user_outlined), title: Text('Primary admin'), subtitle: Text('noorrahmansayede07@gmail.com • Full control'))),
-                for (final admin in admins)
-                  Card(child: ListTile(
-                    leading: const CircleAvatar(child: Icon(Icons.admin_panel_settings_outlined)),
-                    title: Text((admin['email'] ?? '').toString()),
-                    subtitle: Text('Added: ${admin['created_at'] ?? '—'}'),
-                    trailing: IconButton(tooltip: 'Remove admin', onPressed: () => _removeAdmin((admin['email'] ?? '').toString()), icon: const Icon(Icons.person_remove_alt_1, color: Colors.redAccent)),
-                  )),
-              ],
-            ),
+    body: loading ? const Center(child: CircularProgressIndicator())
+      : error != null ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [Text(error!, textAlign: TextAlign.center), const SizedBox(height: 12), FilledButton(onPressed: _refresh, child: const Text('Retry'))])))
+      : ListView(padding: const EdgeInsets.fromLTRB(14, 14, 14, 100), children: [
+        const Card(child: ListTile(leading: Icon(Icons.verified_user_outlined), title: Text('Primary admin'), subtitle: Text('noorrahmansayede07@gmail.com • Full control'))),
+        if (admins.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Text('No additional admins yet.', textAlign: TextAlign.center)),
+        for (final admin in admins)
+          Card(child: Padding(padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            ListTile(contentPadding: EdgeInsets.zero, leading: CircleAvatar(child: Icon(admin['is_active'] == true ? Icons.admin_panel_settings_outlined : Icons.person_off_outlined)), title: Text((admin['email'] ?? '').toString(), style: const TextStyle(fontWeight: FontWeight.w800)), subtitle: Text('Created: \${admin['created_at'] ?? '—'}'), trailing: PopupMenuButton<String>(onSelected: (v) { if (v == 'delete') _removeAdmin((admin['email'] ?? '').toString()); }, itemBuilder: (_) => const [PopupMenuItem(value: 'delete', child: Text('Delete account'))])),
+            SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Admin access'), subtitle: Text(admin['is_active'] == true ? 'Active' : 'Deactivated'), value: admin['is_active'] == true, onChanged: (v) => _setAdminFlag((admin['email'] ?? '').toString(), 'set_admin_active', v)),
+            SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Email verified'), subtitle: Text(admin['email_verified'] == true ? 'Verified' : 'Not verified'), value: admin['email_verified'] == true, onChanged: (v) => _setAdminFlag((admin['email'] ?? '').toString(), 'set_admin_verified', v)),
+          ]))),
+      ]),
   );
 }
