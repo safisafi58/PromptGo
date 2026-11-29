@@ -76,6 +76,27 @@ jobs:
           cp admin/main.dart admin_app/lib/main.dart
           cp admin/pubspec.yaml admin_app/pubspec.yaml
 
+      - name: Configure PromptGo Admin invitation deep link
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          manifest = Path("admin_app/android/app/src/main/AndroidManifest.xml")
+          content = manifest.read_text()
+          marker = "            <category android:name=\"android.intent.category.LAUNCHER\" />"
+          deep_link = """            <intent-filter>
+                          <action android:name="android.intent.action.VIEW" />
+                          <category android:name="android.intent.category.DEFAULT" />
+                          <category android:name="android.intent.category.BROWSABLE" />
+                          <data android:scheme="com.promptgo.admin" android:host="login-callback" />
+                      </intent-filter>"""
+          if "android:host=\"login-callback\"" not in content:
+              if marker not in content:
+                  raise SystemExit("Could not find Admin launcher intent filter in AndroidManifest.xml")
+              content = content.replace(marker, marker + "\\n" + deep_link, 1)
+              manifest.write_text(content)
+          PY
+
       - name: Build Admin APK
         working-directory: admin_app
         run: |
