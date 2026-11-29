@@ -735,13 +735,13 @@ class _PromptLibraryState extends State<PromptLibrary> {
                     return Card(clipBehavior: Clip.antiAlias, child: InkWell(onTap: () async { await PromptGoAds.instance.onUserClick(); if (context.mounted) _showDetails(context, p); }, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Expanded(child: Stack(fit: StackFit.expand, children: [
                         if (imageUrl.isNotEmpty) Container(color: Theme.of(context).colorScheme.surfaceContainerHighest, alignment: Alignment.center, child: Image.network(imageUrl, width: double.infinity, height: double.infinity, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.broken_image_outlined))) else Container(color: Theme.of(context).colorScheme.surfaceContainerHighest, child: const Icon(Icons.image_outlined, size: 42)),
-                        Positioned(right: 4, top: 4, child: CircleAvatar(backgroundColor: Colors.black45, radius: 17, child: IconButton(padding: EdgeInsets.zero, iconSize: 18, onPressed: () => _toggleFavorite(id), icon: Icon(favorite ? Icons.favorite : Icons.favorite_border, color: Colors.white)))),
+                        Positioned(right: 4, top: 4, child: CircleAvatar(backgroundColor: Colors.black45, radius: 17, child: IconButton(padding: EdgeInsets.zero, iconSize: 18, onPressed: () async { await PromptGoAds.instance.onUserClick(); if (context.mounted) _toggleFavorite(id); }, icon: Icon(favorite ? Icons.favorite : Icons.favorite_border, color: Colors.white)))),
                       ])),
                       Padding(padding: const EdgeInsets.fromLTRB(10, 9, 10, 10), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(p['title'] as String, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)), const SizedBox(height: 5), Text(p['category'] as String, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.primary))])),
                     ]))); 
                   },
                 ),
-            if (visible.length > _itemsToShow) Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 28), child: FilledButton.icon(onPressed: () => setState(() => _itemsToShow += 10), icon: const Icon(Icons.expand_more_rounded), label: const Text('Load 10 more prompts'))),
+            if (visible.length > _itemsToShow) Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 28), child: FilledButton.icon(onPressed: () async { await PromptGoAds.instance.onUserClick(); if (mounted) setState(() => _itemsToShow += 10); }, icon: const Icon(Icons.expand_more_rounded), label: const Text('Load 10 more prompts'))),
           ]));
         },
       ),
@@ -842,8 +842,8 @@ class _PromptLibraryState extends State<PromptLibrary> {
     ListTile(leading: const Icon(Icons.favorite_outline), title: Text(pg('Favorites')), onTap: () async { await PromptGoAds.instance.onUserClick(); if (!context.mounted) return; Navigator.pop(context); setState(() => showFavoritesOnly = !showFavoritesOnly); }),
     const Divider(),
     ListTile(leading: const Icon(Icons.person_outline), title: Text(pg('Creator info')), onTap: () async { await PromptGoAds.instance.onUserClick(); if (!context.mounted) return; Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const CreatorInfoPage())); }),
-    ListTile(leading: const Icon(Icons.star_outline), title: const Text('Rate on Google Play'), subtitle: const Text('Rate PromptGo on the Play Store'), onTap: () async { Navigator.pop(context); await launchUrl(Uri.parse('https://play.google.com/store/apps/details?id=com.promptgo.safi'), mode: LaunchMode.externalApplication); }),
-    ListTile(leading: const Icon(Icons.share_outlined), title: Text(pg('Share app')), onTap: () { Navigator.pop(context); Share.share('Try PromptGo — an AI prompt library for creative ideas.'); }),
+    ListTile(leading: const Icon(Icons.star_outline), title: const Text('Rate on Google Play'), subtitle: const Text('Rate PromptGo on the Play Store'), onTap: () async { await PromptGoAds.instance.onUserClick(); if (!context.mounted) return; Navigator.pop(context); await launchUrl(Uri.parse('https://play.google.com/store/apps/details?id=com.promptgo.safi'), mode: LaunchMode.externalApplication); }),
+    ListTile(leading: const Icon(Icons.share_outlined), title: Text(pg('Share app')), onTap: () async { await PromptGoAds.instance.onUserClick(); if (!context.mounted) return; Navigator.pop(context); Share.share('Try PromptGo — an AI prompt library for creative ideas.'); }),
     ListTile(leading: const Icon(Icons.info_outline), title: Text(pg('About')), onTap: () async { await PromptGoAds.instance.onUserClick(); if (!context.mounted) return; Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const AboutPromptGoPage())); }),
     ListTile(leading: const Icon(Icons.privacy_tip_outlined), title: const Text('Privacy Policy'), onTap: () async { await PromptGoAds.instance.onUserClick(); if (!context.mounted) return; Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const PrivacyPolicyPage())); }),
     const Divider(),
@@ -948,7 +948,7 @@ class ShortPromptsPage extends StatelessWidget {
     final d=Map<dynamic,dynamic>.from(entries[i].value as Map);final title=(d['title']??'Untitled').toString();final content=(d['content']??'').toString();final imageUrl=(d['imageUrl']??'').toString();
     return Card(clipBehavior:Clip.antiAlias,child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
      if(imageUrl.startsWith('http')) ...[
-      GestureDetector(onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>PromptImageViewer(imageUrl:imageUrl))),child:ClipRRect(borderRadius:BorderRadius.circular(12),child:Image.network(imageUrl,height:185,width:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const SizedBox(height:100,child:Center(child:Icon(Icons.broken_image_outlined)))))),
+      GestureDetector(onTap:()async{await PromptGoAds.instance.onUserClick();if(context.mounted)Navigator.push(context,MaterialPageRoute(builder:(_)=>PromptImageViewer(imageUrl:imageUrl)));},child:ClipRRect(borderRadius:BorderRadius.circular(12),child:Image.network(imageUrl,height:185,width:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const SizedBox(height:100,child:Center(child:Icon(Icons.broken_image_outlined)))))),
       const SizedBox(height:12),
      ],
      Row(children:[Icon(Icons.bolt_rounded,color:Theme.of(context).colorScheme.primary),const SizedBox(width:8),Expanded(child:Text(title,style:const TextStyle(fontSize:17,fontWeight:FontWeight.w900)))]),
@@ -1001,7 +1001,7 @@ class _PromptDetailPageState extends State<PromptDetailPage> {
     final imageUrl = (widget.prompt['imageUrl'] ?? '').toString();
     final fullText = (widget.prompt['content'] ?? '').toString();
     return Scaffold(appBar: AppBar(title: const Text('Prompt details')), body: ListView(padding: const EdgeInsets.all(16), children: [
-      if (imageUrl.isNotEmpty) GestureDetector(onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PromptImageViewer(imageUrl: imageUrl))), child: ClipRRect(borderRadius: BorderRadius.circular(18), child: Container(width: double.infinity, color: Theme.of(context).colorScheme.surfaceContainerHighest, alignment: Alignment.center, child: ConstrainedBox(constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.62), child: Image.network(imageUrl, width: double.infinity, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox(height: 180, child: Icon(Icons.broken_image_outlined, size: 48))))))),
+      if (imageUrl.isNotEmpty) GestureDetector(onTap: () async { await PromptGoAds.instance.onUserClick(); if (context.mounted) Navigator.push(context, MaterialPageRoute(builder: (_) => PromptImageViewer(imageUrl: imageUrl))); }, child: ClipRRect(borderRadius: BorderRadius.circular(18), child: Container(width: double.infinity, color: Theme.of(context).colorScheme.surfaceContainerHighest, alignment: Alignment.center, child: ConstrainedBox(constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.62), child: Image.network(imageUrl, width: double.infinity, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox(height: 180, child: Icon(Icons.broken_image_outlined, size: 48))))))),
       const SizedBox(height: 18),
       Text((widget.prompt['category'] ?? '').toString(), style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w800)),
       const SizedBox(height: 6), Text((widget.prompt['title'] ?? '').toString(), style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w900)),
