@@ -4,6 +4,9 @@ name: Build PromptGo APKs and AABs
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
 
 permissions:
   contents: read
@@ -14,6 +17,7 @@ concurrency:
 
 jobs:
   build:
+    if: github.event_name != 'push' || contains(github.event.head_commit.message, '[build-now]')
     name: Build Admin and User APKs and AABs
     runs-on: ubuntu-latest
     timeout-minutes: 45
