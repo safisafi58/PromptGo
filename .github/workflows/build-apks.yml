@@ -174,15 +174,16 @@ jobs:
           text = gradle.read_text()
 
           if "proguard-rules.pro" not in text:
+              match = re.search(r"(?m)^(\s*)release\s*\{", text)
+              if match is None:
+                  raise SystemExit(f"Could not find release build type in {gradle}")
+              indent = match.group(1)
               if gradle.suffix == ".kts":
-                  pattern = r"(?m)^(\\s*)release\\s*\\{"
-                  replacement = r'\\1release {\\n\\1    proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")'
+                  config = 'proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")'
               else:
-                  pattern = r"(?m)^(\\s*)release\\s*\\{"
-                  replacement = r"\\1release {\\n\\1    proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'"
-              text, count = re.subn(pattern, replacement, text, count=1)
-              if count != 1:
-                  raise SystemExit(f"Could not attach ProGuard rules to release build in {gradle}")
+                  config = "proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'"
+              insertion = indent + "release {" + "\n" + indent + "    " + config
+              text = text[:match.start()] + insertion + text[match.end():]
               gradle.write_text(text)
 
           if "proguard-rules.pro" not in gradle.read_text():
