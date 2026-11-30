@@ -138,7 +138,7 @@ jobs:
           from pathlib import Path
           manifest = Path("user_app/android/app/src/main/AndroidManifest.xml")
           content = manifest.read_text()
-          app_id = "ca-app-pub-3940256099942544~3347511713"
+          app_id = "ca-app-pub-4662993198213260~4896060761"
           metadata = f'''        <meta-data
                       android:name="com.google.android.gms.ads.APPLICATION_ID"
                       android:value="{app_id}" />
