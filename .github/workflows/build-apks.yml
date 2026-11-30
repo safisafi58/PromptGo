@@ -131,6 +131,25 @@ jobs:
           cp user/pubspec.yaml user_app/pubspec.yaml
           cp -r user/assets user_app/assets
 
+      - name: Configure AdMob test application ID
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          manifest = Path("user_app/android/app/src/main/AndroidManifest.xml")
+          content = manifest.read_text()
+          app_id = "ca-app-pub-3940256099942544~3347511713"
+          metadata = f'''        <meta-data
+                      android:name="com.google.android.gms.ads.APPLICATION_ID"
+                      android:value="{app_id}" />
+          '''
+          if "com.google.android.gms.ads.APPLICATION_ID" not in content:
+              content = content.replace("    </application>", metadata + "    </application>")
+              manifest.write_text(content)
+          if "com.google.android.gms.ads.APPLICATION_ID" not in manifest.read_text():
+              raise SystemExit("AdMob APPLICATION_ID was not added to AndroidManifest.xml")
+          PY
+
       - name: Verify User Android startup configuration
         shell: bash
         run: |
