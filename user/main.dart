@@ -18,8 +18,8 @@ class PromptGoAds {
   PromptGoAds._();
   static final PromptGoAds instance = PromptGoAds._();
   static const bool enabled = true;
-  static const String _rewardedId = 'ca-app-pub-3940256099942544/5224354917';
-  static const String _interstitialId = 'ca-app-pub-3940256099942544/1033173712';
+  static const String _rewardedId = 'ca-app-pub-4662993198213260/8861411846';
+  static const String _interstitialId = 'ca-app-pub-4662993198213260/4898116103';
   RewardedAd? _rewarded;
   InterstitialAd? _interstitial;
   Future<void>? _rewardedLoading;
