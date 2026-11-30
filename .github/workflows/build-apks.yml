@@ -3,6 +3,13 @@ name: Build PromptGo APKs and AABs
 # Builds separate Admin and User APK and Play Store AAB packages.
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'user/main.dart'
+      - 'user/pubspec.yaml'
+      - '.github/workflows/build-apks.yml'
   workflow_dispatch:
 
 permissions:
@@ -119,15 +126,6 @@ jobs:
           # Verify the generated Android host uses the same package as the installed app.
           test -f user_app/android/app/src/main/kotlin/com/promptgo/safi/MainActivity.kt
           grep -qF 'package com.promptgo.safi' user_app/android/app/src/main/kotlin/com/promptgo/safi/MainActivity.kt
-          python3 - <<'PY'
-          from pathlib import Path
-          manifest = Path("user_app/android/app/src/main/AndroidManifest.xml")
-          content = manifest.read_text()
-          app_id = '<meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="ca-app-pub-3940256099942544~3419835294"/>'
-          if app_id not in content:
-              content = content.replace("</application>", "        " + app_id + chr(10) + "    </application>")
-              manifest.write_text(content)
-          PY
           rm -rf user_app/test
           cp user/main.dart user_app/lib/main.dart
           cp user/pubspec.yaml user_app/pubspec.yaml
@@ -139,9 +137,7 @@ jobs:
           set -e
           grep -qF 'applicationId = "com.promptgo.safi"' user_app/android/app/build.gradle.kts || grep -qF 'applicationId "com.promptgo.safi"' user_app/android/app/build.gradle
           grep -qF 'package com.promptgo.safi' user_app/android/app/src/main/kotlin/com/promptgo/safi/MainActivity.kt
-          grep -qF 'com.google.android.gms.ads.APPLICATION_ID' user_app/android/app/src/main/AndroidManifest.xml
-          grep -qF 'ca-app-pub-3940256099942544~3419835294' user_app/android/app/src/main/AndroidManifest.xml
-          echo "User Android package and AdMob test application ID verified."
+          echo "User Android package configuration verified."
 
       - name: Build User APK
         working-directory: user_app
