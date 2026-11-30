@@ -7,24 +7,114 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
+import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 
 
-// Diagnostic build: AdMob is fully disabled to isolate startup crashes.
 class PromptGoAds {
   PromptGoAds._();
   static final PromptGoAds instance = PromptGoAds._();
+  static const bool enabled = true;
+  static const String _rewardedId = 'ca-app-pub-3940256099942544/5224354917';
+  static const String _interstitialId = 'ca-app-pub-3940256099942544/1033173712';
+  RewardedAd? _rewarded;
+  InterstitialAd? _interstitial;
+  Future<void>? _rewardedLoading;
+  int _clickCount = 0;
+  bool _fullScreenAdShowing = false;
+  bool _initialized = false;
 
-  Future<void> initialize() async {}
+  Future<void> initialize() async {
+    if (_initialized) return;
+    _initialized = true;
+    try {
+      await MobileAds.instance.initialize();
+      unawaited(_loadRewarded());
+      _loadInterstitial();
+    } catch (e) {
+      debugPrint('AdMob initialization failed: $e');
+      _initialized = false;
+    }
+  }
 
-  Future<bool> showRewarded() async => true;
+  Future<void> _loadRewarded() {
+    if (_rewarded != null) return Future<void>.value();
+    if (_rewardedLoading != null) return _rewardedLoading!;
+    final done = Completer<void>();
+    _rewardedLoading = done.future;
+    RewardedAd.load(
+      adUnitId: _rewardedId,
+      request: const AdRequest(),
+      rewardedAdLoadCallback: RewardedAdLoadCallback(
+        onAdLoaded: (ad) { _rewarded = ad; _rewardedLoading = null; done.complete(); },
+        onAdFailedToLoad: (error) { debugPrint('Rewarded load failed: $error'); _rewardedLoading = null; done.complete(); },
+      ),
+    );
+    return done.future;
+  }
 
-  Future<void> onUserClick() async {}
+  Future<bool> showRewarded() async {
+    // Rewarded ads initialize only when the user explicitly requests a copy.
+    if (!_initialized) await initialize();
+    if (_rewarded == null) {
+      await _loadRewarded().timeout(const Duration(seconds: 12), onTimeout: () {});
+    }
+    final ad = _rewarded;
+    if (ad == null) return false;
+    _rewarded = null;
+    var earned = false;
+    _fullScreenAdShowing = true;
+    final done = Completer<bool>();
+    ad.fullScreenContentCallback = FullScreenContentCallback(
+      onAdDismissedFullScreenContent: (ad) { ad.dispose(); _fullScreenAdShowing = false; unawaited(_loadRewarded()); if (!done.isCompleted) done.complete(earned); },
+      onAdFailedToShowFullScreenContent: (ad, error) { debugPrint('Rewarded show failed: $error'); ad.dispose(); _fullScreenAdShowing = false; unawaited(_loadRewarded()); if (!done.isCompleted) done.complete(false); },
+    );
+    ad.show(onUserEarnedReward: (_, reward) { earned = true; });
+    return done.future;
+  }
 
-  void dispose() {}
+  void _loadInterstitial() {
+    if (_interstitial != null) return;
+    InterstitialAd.load(
+      adUnitId: _interstitialId,
+      request: const AdRequest(),
+      adLoadCallback: InterstitialAdLoadCallback(
+        onAdLoaded: (ad) => _interstitial = ad,
+        onAdFailedToLoad: (error) => debugPrint('Interstitial load failed: $error'),
+      ),
+    );
+  }
+
+  Future<void> onUserClick() async {
+    // Start AdMob lazily after the app is already open; never initialize ads
+    // during the cold-start / splash sequence.
+    if (!_initialized) {
+      unawaited(initialize());
+      return;
+    }
+    _clickCount++;
+    if (_clickCount < 3) return;
+    _clickCount = 0;
+    final ad = _interstitial;
+    if (ad == null) { _loadInterstitial(); return; }
+    _interstitial = null;
+    _fullScreenAdShowing = true;
+    final done = Completer<void>();
+    ad.fullScreenContentCallback = FullScreenContentCallback(
+      onAdDismissedFullScreenContent: (ad) { ad.dispose(); _fullScreenAdShowing = false; _loadInterstitial(); if (!done.isCompleted) done.complete(); },
+      onAdFailedToShowFullScreenContent: (ad, error) { debugPrint('Interstitial show failed: $error'); ad.dispose(); _fullScreenAdShowing = false; _loadInterstitial(); if (!done.isCompleted) done.complete(); },
+    );
+    ad.show();
+    await done.future;
+  }
+
+  void dispose() {
+    _rewarded?.dispose();
+    _interstitial?.dispose();
+  }
 }
 
 class PromptGoBannerAd extends StatelessWidget {
@@ -32,6 +122,7 @@ class PromptGoBannerAd extends StatelessWidget {
   @override
   Widget build(BuildContext context) => const SizedBox.shrink();
 }
+
 
 Future<SharedPreferences?> _safePromptGoPreferences() async {
   try {
