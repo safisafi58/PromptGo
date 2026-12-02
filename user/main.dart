@@ -18,8 +18,8 @@ class PromptGoAds {
   PromptGoAds._();
   static final PromptGoAds instance = PromptGoAds._();
   static const bool enabled = true;
-  static const String _rewardedId = 'ca-app-pub-4662993198213260/8861411846';
-  static const String _interstitialId = 'ca-app-pub-4662993198213260/4898116103';
+  static const String _rewardedId = 'ca-app-pub-3940256099942544/5224354917';
+  static const String _interstitialId = 'ca-app-pub-3940256099942544/1033173712';
   RewardedAd? _rewarded;
   InterstitialAd? _interstitial;
   Future<void>? _rewardedLoading;
@@ -929,7 +929,7 @@ class ShortPromptsPage extends StatelessWidget {
      ],
      Row(children:[Icon(Icons.bolt_rounded,color:Theme.of(context).colorScheme.primary),const SizedBox(width:8),Expanded(child:Text(title,style:const TextStyle(fontSize:17,fontWeight:FontWeight.w900)))]),
      const SizedBox(height:10),SelectableText(content,style:const TextStyle(height:1.5,fontSize:14)),const SizedBox(height:12),
-     Align(alignment:Alignment.centerRight,child:FilledButton.tonalIcon(onPressed:content.isEmpty?null:()async{final earned=await PromptGoAds.instance.showRewarded();if(!earned){if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Watch the full rewarded ad to copy this prompt.')));return;}await Clipboard.setData(ClipboardData(text:content));if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Short prompt copied')));},icon:const Icon(Icons.copy_rounded,size:18),label:const Text('Copy prompt'))),
+     Align(alignment:Alignment.centerRight,child:FilledButton.tonalIcon(onPressed:content.isEmpty?null:()async{final earned=await PromptGoAds.instance.showRewarded();if(!earned){if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Test ad is not available right now. Check your internet connection and try again.')));return;}await Clipboard.setData(ClipboardData(text:content));if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Short prompt copied')));},icon:const Icon(Icons.copy_rounded,size:18),label:const Text('Copy prompt'))),
     ])));
    });
   }));
@@ -986,7 +986,7 @@ class _PromptDetailPageState extends State<PromptDetailPage> {
       const SizedBox(height: 10),
       if (!_typingComplete) Row(children: [const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)), const SizedBox(width: 9), Text('Preparing prompt...', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))]),
       const SizedBox(height: 18),
-      SizedBox(height: 52, child: FilledButton.icon(onPressed: _typingComplete && fullText.isNotEmpty ? () async { final earned = await PromptGoAds.instance.showRewarded(); if (!earned) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Watch the full rewarded ad to copy this prompt.'))); return; } await Clipboard.setData(ClipboardData(text: fullText)); if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Prompt copied successfully'))); } : null, icon: const Icon(Icons.copy_rounded), label: const Text('Copy prompt'))),
+      SizedBox(height: 52, child: FilledButton.icon(onPressed: _typingComplete && fullText.isNotEmpty ? () async { final earned = await PromptGoAds.instance.showRewarded(); if (!earned) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Test ad is not available right now. Check your internet connection and try again.'))); return; } await Clipboard.setData(ClipboardData(text: fullText)); if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Prompt copied successfully'))); } : null, icon: const Icon(Icons.copy_rounded), label: const Text('Copy prompt'))),
     ]));
   }
 }
