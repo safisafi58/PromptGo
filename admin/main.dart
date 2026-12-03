@@ -498,6 +498,7 @@ class _AdminHomeState extends State<AdminHome> {
         ListTile(leading: const Icon(Icons.person_outline), title: const Text('Admin profile'), subtitle: const Text('Edit your personal details'), onTap: () async { Navigator.pop(context); await Navigator.push(context, MaterialPageRoute(builder: (_) => AdminProfilePage(isOwner: isOwner))); if (!mounted) return; setState(() { _drawerProfileFuture = AdminApi.call('get_my_profile').then((data) { final raw = data['profile']; return raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{}; }); }); }),
         ListTile(leading: const Icon(Icons.report_problem_outlined), title: Text(isOwner ? 'Admin reports' : 'Report a problem'), subtitle: Text(isOwner ? 'View reports from secondary admins' : 'Send a report to the primary admin'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => AdminReportsPage(isOwner: isOwner))); }),
         if (isOwner) ListTile(leading: const Icon(Icons.admin_panel_settings_outlined), title: const Text('Manage Admins'), subtitle: const Text('Only the primary admin can add or remove admins'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminAccountsPage())); }),
+        if (isOwner) ListTile(leading: const Icon(Icons.analytics_outlined), title: const Text('Usage analytics'), subtitle: const Text('Daily active users and prompt copy counts'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const UsageAnalyticsPage())); }),
         ListTile(leading: const Icon(Icons.short_text_rounded), title: const Text('Short Prompts'), subtitle: const Text('Manage short title-and-prompt cards'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => AdminShortPromptsPage(isOwner: isOwner))); }),
         if (isOwner) ListTile(leading: const Icon(Icons.campaign_outlined), title: const Text('Advertisements'), subtitle: const Text('Create, schedule, edit or remove ads'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminAdsPage())); }),
         if (isOwner) ListTile(leading: const Icon(Icons.manage_accounts_outlined), title: const Text('App information & creator'), subtitle: const Text('Edit creator details and contacts'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminManagementPage())); }),
@@ -1428,6 +1429,101 @@ Future<void> editAppUpdate(BuildContext context, Map<dynamic,dynamic> old) async
   version.dispose();apk.dispose();notes.dispose();
 }
 
+
+class UsageAnalyticsPage extends StatelessWidget {
+  const UsageAnalyticsPage({super.key});
+
+  int _copyCount(dynamic value) {
+    if (value is Map) {
+      final count = value['count'];
+      return count is num ? count.toInt() : int.tryParse('$count') ?? 0;
+    }
+    return 0;
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Usage analytics')),
+    body: StreamBuilder<DatabaseEvent>(
+      stream: FirebaseDatabase.instance.ref('usage').onValue,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Center(child: Padding(padding: const EdgeInsets.all(20), child: Text('Could not load analytics: ${snapshot.error}')));
+        }
+        if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+        final raw = snapshot.data!.snapshot.value;
+        final usage = raw is Map ? Map<dynamic, dynamic>.from(raw) : <dynamic, dynamic>{};
+        final dailyRaw = usage['dailyActive'];
+        final daily = dailyRaw is Map ? Map<dynamic, dynamic>.from(dailyRaw) : <dynamic, dynamic>{};
+        final promptRaw = usage['promptCopies'];
+        final prompts = promptRaw is Map ? Map<dynamic, dynamic>.from(promptRaw) : <dynamic, dynamic>{};
+        final shortRaw = usage['shortPromptCopies'];
+        final shortPrompts = shortRaw is Map ? Map<dynamic, dynamic>.from(shortRaw) : <dynamic, dynamic>{};
+        final today = DateTime.now();
+        final todayKey = '${today.year.toString().padLeft(4, '0')}-${today.month.toString().padLeft(2, '0')}-${today.day.toString().padLeft(2, '0')}';
+        final todayRaw = daily[todayKey];
+        final todayUsers = todayRaw is Map ? todayRaw.length : 0;
+        final totalCopies = prompts.values.fold<int>(0, (sum, value) => sum + _copyCount(value))
+            + shortPrompts.values.fold<int>(0, (sum, value) => sum + _copyCount(value));
+        final days = daily.entries.toList()..sort((a, b) => b.key.toString().compareTo(a.key.toString()));
+        final promptRows = prompts.entries.toList()..sort((a, b) => _copyCount(b.value).compareTo(_copyCount(a.value)));
+        final shortRows = shortPrompts.entries.toList()..sort((a, b) => _copyCount(b.value).compareTo(_copyCount(a.value)));
+        return ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Row(children: [
+              Expanded(child: Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Icon(Icons.people_alt_outlined, size: 28),
+                const SizedBox(height: 8),
+                Text('$todayUsers', style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900)),
+                const Text('Active devices today'),
+              ])))),
+              const SizedBox(width: 10),
+              Expanded(child: Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Icon(Icons.copy_all_outlined, size: 28),
+                const SizedBox(height: 8),
+                Text('$totalCopies', style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900)),
+                const Text('Total prompt copies'),
+              ])))),
+            ]),
+            const SizedBox(height: 16),
+            const Text('Daily active users', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 6),
+            if (days.isEmpty) const Card(child: ListTile(title: Text('No daily usage data yet.'))),
+            for (final entry in days.take(14))
+              Card(child: ListTile(
+                leading: const Icon(Icons.calendar_today_outlined),
+                title: Text(entry.key.toString(), style: const TextStyle(fontWeight: FontWeight.w700)),
+                trailing: Text('${entry.value is Map ? (entry.value as Map).length : 0} users', style: const TextStyle(fontWeight: FontWeight.w900)),
+              )),
+            const SizedBox(height: 16),
+            const Text('Prompt copies', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+            if (promptRows.isEmpty) const Card(child: ListTile(title: Text('No prompt copies recorded yet.'))),
+            for (final entry in promptRows)
+              Card(child: ListTile(
+                leading: const Icon(Icons.article_outlined),
+                title: Text(entry.value is Map ? (entry.value['title'] ?? 'Prompt').toString() : 'Prompt'),
+                subtitle: const Text('Full prompt'),
+                trailing: Text('${_copyCount(entry.value)}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+              )),
+            const SizedBox(height: 12),
+            const Text('Short prompt copies', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+            if (shortRows.isEmpty) const Card(child: ListTile(title: Text('No short prompt copies recorded yet.'))),
+            for (final entry in shortRows)
+              Card(child: ListTile(
+                leading: const Icon(Icons.short_text_rounded),
+                title: Text(entry.value is Map ? (entry.value['title'] ?? 'Short prompt').toString() : 'Short prompt'),
+                subtitle: const Text('Short prompt'),
+                trailing: Text('${_copyCount(entry.value)}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+              )),
+            const SizedBox(height: 12),
+            const Text('Daily users are counted as anonymous app installations, not by name or email.', style: TextStyle(height: 1.4)),
+          ],
+        );
+      },
+    ),
+  );
+}
 
 class AdminAccountsPage extends StatefulWidget {
   const AdminAccountsPage({super.key});
