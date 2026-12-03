@@ -15,6 +15,10 @@
     "shortPrompts": {
       ".read": true,
       ".write": "auth != null"
+    },
+    "usage": {
+      ".read": true,
+      ".write": true
     }
   }
 }
