@@ -172,6 +172,12 @@ Future<void> _recordPromptCopy(String promptId, String title, {bool isShort = fa
       final count = oldCount is num ? oldCount.toInt() : int.tryParse('$oldCount') ?? 0;
       return Transaction.success({'count': count + 1, 'title': title});
     });
+    final now = DateTime.now();
+    final day = '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+    await FirebaseDatabase.instance.ref('usage/dailyCopyCounts/$day').runTransaction((currentData) {
+      final count = currentData is num ? currentData.toInt() : int.tryParse('$currentData') ?? 0;
+      return Transaction.success(count + 1);
+    });
   } catch (e) {
     debugPrint('PromptGo copy analytics failed: $e');
   }
