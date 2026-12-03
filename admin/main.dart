@@ -1506,7 +1506,7 @@ class UsageAnalyticsPage extends StatelessWidget {
         final todayCopies = _copyTotal(dailyCopies, today, today);
         final weekCopies = _copyTotal(dailyCopies, weekStart, today);
         final monthCopies = _copyTotal(dailyCopies, monthStart, today);
-        final allCopies = _copyTotal(dailyCopies, DateTime(2000), today);
+        final allCopies = prompts.values.fold<int>(0, (sum, value) => sum + _copyCount(value)) + shortPrompts.values.fold<int>(0, (sum, value) => sum + _copyCount(value));
         final days = daily.entries.toList()..sort((a, b) => b.key.toString().compareTo(a.key.toString()));
         final promptRows = prompts.entries.toList()..sort((a, b) => _copyCount(b.value).compareTo(_copyCount(a.value)));
         final shortRows = shortPrompts.entries.toList()..sort((a, b) => _copyCount(b.value).compareTo(_copyCount(a.value)));
