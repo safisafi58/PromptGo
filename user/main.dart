@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_database/firebase_database.dart';
@@ -131,6 +132,48 @@ Future<SharedPreferences?> _safePromptGoPreferences() async {
     debugPrint('PromptGo local preferences unavailable: $e');
     debugPrintStack(stackTrace: stack);
     return null;
+  }
+}
+
+Future<void> _recordDailyActiveUser() async {
+  try {
+    final prefs = await _safePromptGoPreferences();
+    if (prefs == null) return;
+    var installationId = prefs.getString('promptgo_installation_id');
+    if (installationId == null || installationId.isEmpty) {
+      final random = math.Random.secure();
+      installationId = List.generate(
+        16,
+        (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+      ).join();
+      await prefs.setString('promptgo_installation_id', installationId);
+    }
+    final now = DateTime.now();
+    final day = '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+    if (prefs.getString('promptgo_last_active_day') == day) return;
+    await FirebaseDatabase.instance
+        .ref('usage/dailyActive/$day/$installationId')
+        .set(ServerValue.timestamp);
+    await prefs.setString('promptgo_last_active_day', day);
+  } catch (e) {
+    debugPrint('PromptGo daily analytics failed: $e');
+  }
+}
+
+Future<void> _recordPromptCopy(String promptId, String title, {bool isShort = false}) async {
+  if (promptId.isEmpty) return;
+  try {
+    final path = isShort ? 'usage/shortPromptCopies/$promptId' : 'usage/promptCopies/$promptId';
+    await FirebaseDatabase.instance.ref(path).runTransaction((currentData) {
+      final data = currentData is Map
+          ? Map<dynamic, dynamic>.from(currentData)
+          : <dynamic, dynamic>{};
+      final oldCount = data['count'];
+      final count = oldCount is num ? oldCount.toInt() : int.tryParse('$oldCount') ?? 0;
+      return Transaction.success({'count': count + 1, 'title': title});
+    });
+  } catch (e) {
+    debugPrint('PromptGo copy analytics failed: $e');
   }
 }
 
@@ -929,7 +972,7 @@ class ShortPromptsPage extends StatelessWidget {
      ],
      Row(children:[Icon(Icons.bolt_rounded,color:Theme.of(context).colorScheme.primary),const SizedBox(width:8),Expanded(child:Text(title,style:const TextStyle(fontSize:17,fontWeight:FontWeight.w900)))]),
      const SizedBox(height:10),SelectableText(content,style:const TextStyle(height:1.5,fontSize:14)),const SizedBox(height:12),
-     Align(alignment:Alignment.centerRight,child:FilledButton.tonalIcon(onPressed:content.isEmpty?null:()async{final earned=await PromptGoAds.instance.showRewarded();if(!earned){if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Test ad is not available right now. Check your internet connection and try again.')));return;}await Clipboard.setData(ClipboardData(text:content));if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Short prompt copied')));},icon:const Icon(Icons.copy_rounded,size:18),label:const Text('Copy prompt'))),
+     Align(alignment:Alignment.centerRight,child:FilledButton.tonalIcon(onPressed:content.isEmpty?null:()async{final earned=await PromptGoAds.instance.showRewarded();if(!earned){if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Test ad is not available right now. Check your internet connection and try again.')));return;}await Clipboard.setData(ClipboardData(text:content));await _recordPromptCopy(entries[i].key.toString(),title,isShort:true);if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Short prompt copied')));},icon:const Icon(Icons.copy_rounded,size:18),label:const Text('Copy prompt'))),
     ])));
    });
   }));
@@ -964,7 +1007,7 @@ class _PromptDetailPageState extends State<PromptDetailPage> {
   void _startTyping() {
     final fullText = (widget.prompt['content'] ?? '').toString();
     if (fullText.isEmpty) { _typingComplete = true; return; }
-    _typingTimer = Timer.periodic(const Duration(milliseconds: 18), (timer) {
+    _typingTimer = Timer.periodic(const Duration(milliseconds: 8), (timer) {
       if (!mounted) { timer.cancel(); return; }
       final nextLength = (_typedText.length + 1).clamp(0, fullText.length).toInt();
       setState(() { _typedText = fullText.substring(0, nextLength); if (nextLength >= fullText.length) { _typingComplete = true; timer.cancel(); } });
@@ -986,7 +1029,7 @@ class _PromptDetailPageState extends State<PromptDetailPage> {
       const SizedBox(height: 10),
       if (!_typingComplete) Row(children: [const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)), const SizedBox(width: 9), Text('Preparing prompt...', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))]),
       const SizedBox(height: 18),
-      SizedBox(height: 52, child: FilledButton.icon(onPressed: _typingComplete && fullText.isNotEmpty ? () async { final earned = await PromptGoAds.instance.showRewarded(); if (!earned) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Test ad is not available right now. Check your internet connection and try again.'))); return; } await Clipboard.setData(ClipboardData(text: fullText)); if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Prompt copied successfully'))); } : null, icon: const Icon(Icons.copy_rounded), label: const Text('Copy prompt'))),
+      SizedBox(height: 52, child: FilledButton.icon(onPressed: _typingComplete && fullText.isNotEmpty ? () async { final earned = await PromptGoAds.instance.showRewarded(); if (!earned) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Test ad is not available right now. Check your internet connection and try again.'))); return; } await Clipboard.setData(ClipboardData(text: fullText)); await _recordPromptCopy((widget.prompt['id'] ?? '').toString(), (widget.prompt['title'] ?? 'Untitled').toString()); if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Prompt copied successfully'))); } : null, icon: const Icon(Icons.copy_rounded), label: const Text('Copy prompt'))),
     ]));
   }
 }
@@ -1016,7 +1059,11 @@ class _OnlineGateState extends State<OnlineGate> {
       final connected = await FirebaseDatabase.instance.ref('.info/connected').onValue
           .firstWhere((event) => event.snapshot.value == true)
           .timeout(const Duration(seconds: 20));
-      return connected.snapshot.value == true;
+      if (connected.snapshot.value == true) {
+        await _recordDailyActiveUser();
+        return true;
+      }
+      return false;
     } catch (e) {
       debugPrint('PromptGo Firebase connection check failed: $e');
       // Allow the Retry button to attempt Firebase initialization again.
