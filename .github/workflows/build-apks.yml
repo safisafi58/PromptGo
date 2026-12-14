@@ -4,7 +4,6 @@ name: Build PromptGo APKs and AABs
 
 on:
   workflow_dispatch:
-      - 'admin/main.dart'
 
 permissions:
   contents: read
