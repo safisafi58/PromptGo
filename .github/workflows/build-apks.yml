@@ -9,6 +9,7 @@ on:
     paths:
       - 'functions/**'
       - 'firebase.json'
+      - 'admin/main.dart'
 
 permissions:
   contents: read
