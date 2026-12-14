@@ -9,6 +9,8 @@ on:
     paths:
       - 'user/main.dart'
       - 'user/pubspec.yaml'
+      - 'admin/main.dart'
+      - 'admin/pubspec.yaml'
       - '.github/workflows/build-apks.yml'
   workflow_dispatch:
 
@@ -105,8 +107,22 @@ jobs:
         run: |
           flutter pub get
           flutter analyze --no-fatal-infos --no-fatal-warnings
-          flutter build apk --release
-          flutter build appbundle --release
+          retry_gradle_build() {
+            local attempt=1
+            local max_attempts=5
+            until "$@"; do
+              if [ "$attempt" -ge "$max_attempts" ]; then
+                echo "Build command failed after ${max_attempts} attempts."
+                return 1
+              fi
+              local wait_seconds=$((attempt * 30))
+              echo "Gradle dependency download may be rate-limited; retrying in ${wait_seconds}s (attempt $((attempt + 1))/${max_attempts})."
+              sleep "$wait_seconds"
+              attempt=$((attempt + 1))
+            done
+          }
+          retry_gradle_build flutter build apk --release
+          retry_gradle_build flutter build appbundle --release
 
       - name: Generate User Android project
         shell: bash
@@ -205,8 +221,22 @@ jobs:
           flutter pub get
           dart run flutter_launcher_icons
           flutter analyze --no-fatal-infos --no-fatal-warnings
-          flutter build apk --release
-          flutter build appbundle --release
+          retry_gradle_build() {
+            local attempt=1
+            local max_attempts=5
+            until "$@"; do
+              if [ "$attempt" -ge "$max_attempts" ]; then
+                echo "Build command failed after ${max_attempts} attempts."
+                return 1
+              fi
+              local wait_seconds=$((attempt * 30))
+              echo "Gradle dependency download may be rate-limited; retrying in ${wait_seconds}s (attempt $((attempt + 1))/${max_attempts})."
+              sleep "$wait_seconds"
+              attempt=$((attempt + 1))
+            done
+          }
+          retry_gradle_build flutter build apk --release
+          retry_gradle_build flutter build appbundle --release
 
       - name: Package APK and AAB files
         shell: bash
