@@ -720,23 +720,35 @@ class _PromptLibraryState extends State<PromptLibrary> {
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
               ),
             )),
-            SizedBox(height: 46, child: ListView.separated(
-              scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16),
-              itemCount: promptCategories.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 8),
-              itemBuilder: (context, index) {
-                final category = promptCategories[index];
-                return ChoiceChip(label: Text(category), selected: selectedCategory == category, onSelected: (_) async {
-                  await PromptGoAds.instance.onUserClick();
-                  if (!context.mounted) return;
-                  if (category == 'Short Prompts') {
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => const ShortPromptsPage()));
-                  } else {
-                    setState(() => selectedCategory = category);
+            StreamBuilder<DatabaseEvent>(
+              stream: FirebaseDatabase.instance.ref('categories').onValue,
+              builder: (context, categorySnapshot) {
+                final images = <String, String>{};
+                final rawCategories = categorySnapshot.data?.snapshot.value;
+                if (rawCategories is Map) {
+                  for (final entry in rawCategories.entries) {
+                    if (entry.value is! Map) continue;
+                    final data = Map<dynamic, dynamic>.from(entry.value as Map);
+                    final name = (data['name'] ?? '').toString().trim();
+                    final image = (data['imageUrl'] ?? '').toString().trim();
+                    if (name.isNotEmpty && image.isNotEmpty) images[name] = image;
                   }
-                });
+                }
+                final active = prompts.map((p) => (p['category'] ?? '').toString().trim()).where((v) => v.isNotEmpty).toSet().toList()..sort();
+                return SizedBox(height: 112, child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                  children: [
+                    _buildCategoryCircle(context, 'All', '', selectedCategory == 'All', () => setState(() => selectedCategory = 'All')),
+                    for (final category in active)
+                      _buildCategoryCircle(context, category, images[category] ?? '', selectedCategory == category, () async {
+                        await PromptGoAds.instance.onUserClick();
+                        if (context.mounted) setState(() => selectedCategory = category);
+                      }),
+                  ],
+                ));
               },
-            )),
+            ),
             _buildAdvertisementSection(context),
             const PromptGoBannerAd(),
             const SizedBox(height: 10),
@@ -773,6 +785,28 @@ class _PromptLibraryState extends State<PromptLibrary> {
     ));
   }
 
+
+  Widget _buildCategoryCircle(BuildContext context, String name, String imageUrl, bool selected, VoidCallback onTap) {
+    final color = Theme.of(context).colorScheme.primary;
+    return SizedBox(width: 82, child: InkWell(
+      borderRadius: BorderRadius.circular(18), onTap: onTap,
+      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Container(
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: selected ? color : Colors.transparent, width: 2.5)),
+          child: CircleAvatar(
+            radius: 31,
+            backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+            backgroundImage: imageUrl.startsWith('http') ? NetworkImage(imageUrl) : null,
+            child: imageUrl.startsWith('http') ? null : Icon(name == 'All' ? Icons.apps_rounded : Icons.category_rounded, size: 27, color: color),
+          ),
+        ),
+        const SizedBox(height: 5),
+        Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 11, fontWeight: selected ? FontWeight.w900 : FontWeight.w600, color: selected ? color : Theme.of(context).colorScheme.onSurface)),
+      ]),
+    ));
+  }
 
   Widget _buildAdvertisementSection(BuildContext context) {
     return StreamBuilder<DatabaseEvent>(
