@@ -4,6 +4,8 @@ const { getMessaging } = require("firebase-admin/messaging");
 
 initializeApp();
 
+// Push notifications are sent for newly created full and short prompt records.
+
 async function sendNewPostNotification(event, postType) {
   const post = event.data.val() || {};
   const title = String(post.title || (postType === "short_prompt" ? "New short prompt" : "New PromptGo post")).trim().slice(0, 90);
