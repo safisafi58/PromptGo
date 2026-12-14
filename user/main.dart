@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_database/firebase_database.dart';
@@ -720,23 +721,35 @@ class _PromptLibraryState extends State<PromptLibrary> {
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
               ),
             )),
-            SizedBox(height: 46, child: ListView.separated(
-              scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16),
-              itemCount: promptCategories.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 8),
-              itemBuilder: (context, index) {
-                final category = promptCategories[index];
-                return ChoiceChip(label: Text(category), selected: selectedCategory == category, onSelected: (_) async {
-                  await PromptGoAds.instance.onUserClick();
-                  if (!context.mounted) return;
-                  if (category == 'Short Prompts') {
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => const ShortPromptsPage()));
-                  } else {
-                    setState(() => selectedCategory = category);
+            StreamBuilder<DatabaseEvent>(
+              stream: FirebaseDatabase.instance.ref('categories').onValue,
+              builder: (context, categorySnapshot) {
+                final images = <String, String>{};
+                final rawCategories = categorySnapshot.data?.snapshot.value;
+                if (rawCategories is Map) {
+                  for (final entry in rawCategories.entries) {
+                    if (entry.value is! Map) continue;
+                    final data = Map<dynamic, dynamic>.from(entry.value as Map);
+                    final name = (data['name'] ?? '').toString().trim();
+                    final image = (data['imageUrl'] ?? '').toString().trim();
+                    if (name.isNotEmpty && image.isNotEmpty) images[name] = image;
                   }
-                });
+                }
+                final active = prompts.map((p) => (p['category'] ?? '').toString().trim()).where((v) => v.isNotEmpty).toSet().toList()..sort();
+                return SizedBox(height: 112, child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                  children: [
+                    _buildCategoryCircle(context, 'All', '', selectedCategory == 'All', () => setState(() => selectedCategory = 'All')),
+                    for (final category in active)
+                      _buildCategoryCircle(context, category, images[category] ?? '', selectedCategory == category, () async {
+                        await PromptGoAds.instance.onUserClick();
+                        if (context.mounted) setState(() => selectedCategory = category);
+                      }),
+                  ],
+                ));
               },
-            )),
+            ),
             _buildAdvertisementSection(context),
             const PromptGoBannerAd(),
             const SizedBox(height: 10),
@@ -759,7 +772,7 @@ class _PromptLibraryState extends State<PromptLibrary> {
                     final imageUrl = (p['imageUrl'] ?? '').toString();
                     return Card(clipBehavior: Clip.antiAlias, child: InkWell(onTap: () async { await PromptGoAds.instance.onUserClick(); if (context.mounted) _showDetails(context, p); }, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Expanded(child: Stack(fit: StackFit.expand, children: [
-                        if (imageUrl.isNotEmpty) Container(color: Theme.of(context).colorScheme.surfaceContainerHighest, alignment: Alignment.center, child: Image.network(imageUrl, width: double.infinity, height: double.infinity, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.broken_image_outlined))) else Container(color: Theme.of(context).colorScheme.surfaceContainerHighest, child: const Icon(Icons.image_outlined, size: 42)),
+                        if (imageUrl.isNotEmpty) _imageWithBlurBackground(imageUrl) else Container(color: Theme.of(context).colorScheme.surfaceContainerHighest, child: const Icon(Icons.image_outlined, size: 42)),
                         Positioned(right: 4, top: 4, child: CircleAvatar(backgroundColor: Colors.black45, radius: 17, child: IconButton(padding: EdgeInsets.zero, iconSize: 18, onPressed: () async { await PromptGoAds.instance.onUserClick(); if (context.mounted) _toggleFavorite(id); }, icon: Icon(favorite ? Icons.favorite : Icons.favorite_border, color: Colors.white)))),
                       ])),
                       Padding(padding: const EdgeInsets.fromLTRB(10, 9, 10, 10), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(p['title'] as String, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)), const SizedBox(height: 5), Text(p['category'] as String, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.primary))])),
@@ -773,6 +786,42 @@ class _PromptLibraryState extends State<PromptLibrary> {
     ));
   }
 
+
+  Widget _imageWithBlurBackground(String imageUrl, {BoxFit foregroundFit = BoxFit.contain}) {
+    return ClipRect(child: Stack(fit: StackFit.expand, children: [
+      ImageFiltered(
+        imageFilter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+        child: Transform.scale(
+          scale: 1.18,
+          child: Image.network(imageUrl, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+        ),
+      ),
+      Container(color: Colors.black.withValues(alpha: 0.12)),
+      Image.network(imageUrl, fit: foregroundFit, errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.broken_image_outlined))),
+    ]));
+  }
+
+  Widget _buildCategoryCircle(BuildContext context, String name, String imageUrl, bool selected, VoidCallback onTap) {
+    final color = Theme.of(context).colorScheme.primary;
+    return SizedBox(width: 82, child: InkWell(
+      borderRadius: BorderRadius.circular(18), onTap: onTap,
+      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Container(
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: selected ? color : Colors.transparent, width: 2.5)),
+          child: CircleAvatar(
+            radius: 31,
+            backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+            backgroundImage: imageUrl.startsWith('http') ? NetworkImage(imageUrl) : null,
+            child: imageUrl.startsWith('http') ? null : Icon(name == 'All' ? Icons.apps_rounded : Icons.category_rounded, size: 27, color: color),
+          ),
+        ),
+        const SizedBox(height: 5),
+        Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 11, fontWeight: selected ? FontWeight.w900 : FontWeight.w600, color: selected ? color : Theme.of(context).colorScheme.onSurface)),
+      ]),
+    ));
+  }
 
   Widget _buildAdvertisementSection(BuildContext context) {
     return StreamBuilder<DatabaseEvent>(
@@ -832,7 +881,7 @@ class _PromptLibraryState extends State<PromptLibrary> {
               final p = posts[index];
               final url = (p['imageUrl'] ?? '').toString();
               return Padding(padding: const EdgeInsets.only(right: 10), child: ClipRRect(borderRadius: BorderRadius.circular(18), child: Stack(fit: StackFit.expand, children: [
-                if (url.isNotEmpty) Image.network(url, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(color: Theme.of(context).colorScheme.primaryContainer)) else Container(color: Theme.of(context).colorScheme.primaryContainer),
+                if (url.isNotEmpty) _imageWithBlurBackground(url, foregroundFit: BoxFit.contain) else Container(color: Theme.of(context).colorScheme.primaryContainer),
                 DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.black.withValues(alpha: 0.02), Colors.black.withValues(alpha: 0.78)]))),
                 Positioned(left: 16, right: 16, bottom: 14, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text((p['category'] ?? '').toString().toUpperCase(), style: const TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.1)),
@@ -973,7 +1022,7 @@ class ShortPromptsPage extends StatelessWidget {
     final d=Map<dynamic,dynamic>.from(entries[i].value as Map);final title=(d['title']??'Untitled').toString();final content=(d['content']??'').toString();final imageUrl=(d['imageUrl']??'').toString();
     return Card(clipBehavior:Clip.antiAlias,child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
      if(imageUrl.startsWith('http')) ...[
-      GestureDetector(onTap:()async{await PromptGoAds.instance.onUserClick();if(context.mounted)Navigator.push(context,MaterialPageRoute(builder:(_)=>PromptImageViewer(imageUrl:imageUrl)));},child:ClipRRect(borderRadius:BorderRadius.circular(12),child:Image.network(imageUrl,height:185,width:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const SizedBox(height:100,child:Center(child:Icon(Icons.broken_image_outlined)))))),
+      GestureDetector(onTap:()async{await PromptGoAds.instance.onUserClick();if(context.mounted)Navigator.push(context,MaterialPageRoute(builder:(_)=>PromptImageViewer(imageUrl:imageUrl)));},child:ClipRRect(borderRadius:BorderRadius.circular(12),child:SizedBox(height:185,width:double.infinity,child:_imageWithBlurBackground(imageUrl,foregroundFit:BoxFit.contain)))),
       const SizedBox(height:12),
      ],
      Row(children:[Icon(Icons.bolt_rounded,color:Theme.of(context).colorScheme.primary),const SizedBox(width:8),Expanded(child:Text(title,style:const TextStyle(fontSize:17,fontWeight:FontWeight.w900)))]),
@@ -1026,7 +1075,7 @@ class _PromptDetailPageState extends State<PromptDetailPage> {
     final imageUrl = (widget.prompt['imageUrl'] ?? '').toString();
     final fullText = (widget.prompt['content'] ?? '').toString();
     return Scaffold(appBar: AppBar(title: const Text('Prompt details')), body: ListView(padding: const EdgeInsets.all(16), children: [
-      if (imageUrl.isNotEmpty) GestureDetector(onTap: () async { await PromptGoAds.instance.onUserClick(); if (context.mounted) Navigator.push(context, MaterialPageRoute(builder: (_) => PromptImageViewer(imageUrl: imageUrl))); }, child: ClipRRect(borderRadius: BorderRadius.circular(18), child: Container(width: double.infinity, color: Theme.of(context).colorScheme.surfaceContainerHighest, alignment: Alignment.center, child: ConstrainedBox(constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.62), child: Image.network(imageUrl, width: double.infinity, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox(height: 180, child: Icon(Icons.broken_image_outlined, size: 48))))))),
+      if (imageUrl.isNotEmpty) GestureDetector(onTap: () async { await PromptGoAds.instance.onUserClick(); if (context.mounted) Navigator.push(context, MaterialPageRoute(builder: (_) => PromptImageViewer(imageUrl: imageUrl))); }, child: ClipRRect(borderRadius: BorderRadius.circular(18), child: SizedBox(height: math.min(MediaQuery.of(context).size.height * 0.62, 420), width: double.infinity, child: _imageWithBlurBackground(imageUrl, foregroundFit: BoxFit.contain)))),
       const SizedBox(height: 18),
       Text((widget.prompt['category'] ?? '').toString(), style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w800)),
       const SizedBox(height: 6), Text((widget.prompt['title'] ?? '').toString(), style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w900)),

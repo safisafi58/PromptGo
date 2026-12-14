@@ -27,6 +27,22 @@ const promptCategories = <String>[
   'Drawing and sketch', 'Photo Editing', 'Logo Design', 'Products',
 ];
 
+Future<List<String>> loadPromptCategoryNames() async {
+  final names = <String>{...promptCategories};
+  try {
+    final snapshot = await FirebaseDatabase.instance.ref('categories').get();
+    if (snapshot.value is Map) {
+      for (final value in (snapshot.value as Map).values) {
+        if (value is Map) {
+          final name = (value['name'] ?? '').toString().trim();
+          if (name.isNotEmpty) names.add(name);
+        }
+      }
+    }
+  } catch (_) {}
+  return names.toList()..sort();
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: options);
@@ -499,6 +515,7 @@ class _AdminHomeState extends State<AdminHome> {
         ListTile(leading: const Icon(Icons.report_problem_outlined), title: Text(isOwner ? 'Admin reports' : 'Report a problem'), subtitle: Text(isOwner ? 'View reports from secondary admins' : 'Send a report to the primary admin'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => AdminReportsPage(isOwner: isOwner))); }),
         if (isOwner) ListTile(leading: const Icon(Icons.admin_panel_settings_outlined), title: const Text('Manage Admins'), subtitle: const Text('Only the primary admin can add or remove admins'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminAccountsPage())); }),
         ListTile(leading: const Icon(Icons.analytics_outlined), title: const Text('Usage analytics'), subtitle: const Text('Daily active users and prompt copy counts'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const UsageAnalyticsPage())); }),
+        ListTile(leading: const Icon(Icons.category_outlined), title: const Text('Manage categories'), subtitle: const Text('Create categories and choose their round images'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminCategoriesPage())); }),
         ListTile(leading: const Icon(Icons.short_text_rounded), title: const Text('Short Prompts'), subtitle: const Text('Manage short title-and-prompt cards'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => AdminShortPromptsPage(isOwner: isOwner))); }),
         if (isOwner) ListTile(leading: const Icon(Icons.campaign_outlined), title: const Text('Advertisements'), subtitle: const Text('Create, schedule, edit or remove ads'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminAdsPage())); }),
         if (isOwner) ListTile(leading: const Icon(Icons.manage_accounts_outlined), title: const Text('App information & creator'), subtitle: const Text('Edit creator details and contacts'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminManagementPage())); }),
@@ -511,6 +528,7 @@ class _AdminHomeState extends State<AdminHome> {
         title: const Text('PromptGo Admin', style: TextStyle(fontWeight: FontWeight.w900)),
         actions: [
           if (isOwner) IconButton(tooltip: 'Advertisements', onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminAdsPage())), icon: const Icon(Icons.campaign_outlined)),
+          IconButton(tooltip: 'Manage categories', onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminCategoriesPage())), icon: const Icon(Icons.category_outlined)),
           IconButton(tooltip: 'Add Telegram post', onPressed: () => addTelegramPrompt(context, ref), icon: const Icon(Icons.telegram)),
           if (isOwner) IconButton(tooltip: 'App settings', onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminManagementPage())), icon: const Icon(Icons.settings_suggest_outlined)),
           IconButton(tooltip: 'Sign out', onPressed: () => Supabase.instance.client.auth.signOut(), icon: const Icon(Icons.logout)),
@@ -628,7 +646,8 @@ class _AdminHomeState extends State<AdminHome> {
 Future<void> addTelegramPrompt(BuildContext context, DatabaseReference ref) async {
   final link = TextEditingController();
   final title = TextEditingController();
-  String category = promptCategories.first;
+  final categoryOptions = await loadPromptCategoryNames();
+  String category = categoryOptions.first;
   bool trending = false;
   bool busy = false;
   final formKey = GlobalKey<FormState>();
@@ -677,7 +696,7 @@ Future<void> addTelegramPrompt(BuildContext context, DatabaseReference ref) asyn
                 DropdownButtonFormField<String>(
                   initialValue: category,
                   decoration: const InputDecoration(labelText: 'Category'),
-                  items: promptCategories.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
+                  items: categoryOptions.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
                   onChanged: (v) { if (v != null) setDialogState(() => category = v); },
                 ),
                 SwitchListTile(
@@ -1031,6 +1050,110 @@ class _AdminReportsPageState extends State<AdminReportsPage> {
 }
 
 
+class AdminCategoriesPage extends StatefulWidget {
+  const AdminCategoriesPage({super.key});
+  @override
+  State<AdminCategoriesPage> createState() => _AdminCategoriesPageState();
+}
+
+class _AdminCategoriesPageState extends State<AdminCategoriesPage> {
+  final DatabaseReference _ref = FirebaseDatabase.instance.ref('categories');
+  bool _busy = false;
+
+  Future<void> _createCategory() async {
+    final controller = TextEditingController();
+    final name = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Create category'),
+      content: TextField(controller: controller, autofocus: true, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Category name')),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+        FilledButton(onPressed: () { final value = controller.text.trim(); if (value.isNotEmpty) Navigator.pop(ctx, value); }, child: const Text('Create')),
+      ],
+    ));
+    controller.dispose();
+    if (name == null || name.trim().isEmpty) return;
+    try {
+      final existing = await _ref.get();
+      if (existing.value is Map) {
+        for (final value in (existing.value as Map).values) {
+          if (value is Map && (value['name'] ?? '').toString().trim().toLowerCase() == name.trim().toLowerCase()) {
+            if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('This category already exists.')));
+            return;
+          }
+        }
+      }
+      await _ref.push().set({'name': name.trim(), 'imageUrl': '', 'createdAt': ServerValue.timestamp});
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not create category: $e')));
+    }
+  }
+
+  Future<void> _chooseImage(String name, String? savedId) async {
+    final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 84, maxWidth: 1200);
+    if (picked == null) return;
+    setState(() => _busy = true);
+    try {
+      final path = 'categories/${DateTime.now().millisecondsSinceEpoch}.jpg';
+      final storage = Supabase.instance.client.storage.from('promptgo-media');
+      await storage.uploadBinary(path, await picked.readAsBytes(), fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: true));
+      final url = storage.getPublicUrl(path);
+      var id = savedId ?? '';
+      if (id.isEmpty) {
+        final snapshot = await _ref.get();
+        if (snapshot.value is Map) {
+          for (final entry in (snapshot.value as Map).entries) {
+            if (entry.value is Map && (entry.value['name'] ?? '').toString() == name) { id = entry.key.toString(); break; }
+          }
+        }
+      }
+      if (id.isEmpty) {
+        await _ref.push().set({'name': name, 'imageUrl': url, 'createdAt': ServerValue.timestamp});
+      } else {
+        await _ref.child(id).update({'name': name, 'imageUrl': url, 'updatedAt': ServerValue.timestamp});
+      }
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Image saved for $name.')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Category image upload failed: $e')));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Manage categories')),
+    floatingActionButton: FloatingActionButton.extended(onPressed: _busy ? null : _createCategory, icon: const Icon(Icons.add), label: const Text('New category')),
+    body: StreamBuilder<DatabaseEvent>(stream: _ref.onValue, builder: (context, snapshot) {
+      final saved = <String, Map<String, dynamic>>{};
+      final raw = snapshot.data?.snapshot.value;
+      if (raw is Map) {
+        for (final entry in raw.entries) {
+          if (entry.value is! Map) continue;
+          final data = Map<String, dynamic>.from(entry.value as Map);
+          final name = (data['name'] ?? '').toString().trim();
+          if (name.isNotEmpty) saved[name] = {'id': entry.key.toString(), ...data};
+        }
+      }
+      final names = <String>{...promptCategories, ...saved.keys}.toList()..sort();
+      return ListView(padding: const EdgeInsets.fromLTRB(14, 14, 14, 100), children: [
+        const Padding(padding: EdgeInsets.only(bottom: 12), child: Text('Choose a photo for each category. Only categories that contain prompts are shown in the User app.', style: TextStyle(height: 1.4))),
+        if (snapshot.hasError) Text('Could not load categories: ${snapshot.error}'),
+        for (final name in names)
+          Card(child: ListTile(
+            leading: CircleAvatar(
+              radius: 27,
+              backgroundImage: ((saved[name]?['imageUrl'] ?? '').toString().startsWith('http')) ? NetworkImage(saved[name]!['imageUrl'].toString()) : null,
+              child: ((saved[name]?['imageUrl'] ?? '').toString().isEmpty) ? const Icon(Icons.category_outlined) : null,
+            ),
+            title: Text(name, style: const TextStyle(fontWeight: FontWeight.w800)),
+            subtitle: Text(((saved[name]?['imageUrl'] ?? '').toString().isEmpty) ? 'No category image selected' : 'Category image saved'),
+            trailing: IconButton(tooltip: 'Choose category image', onPressed: _busy ? null : () => _chooseImage(name, saved[name]?['id']?.toString()), icon: const Icon(Icons.photo_library_outlined)),
+          )),
+      ]);
+    }),
+  );
+}
+
 Map<String, Object> currentAdminAttribution() {
   final user = Supabase.instance.client.auth.currentUser;
   final email = user?.email ?? '';
@@ -1043,7 +1166,8 @@ Future<void> editPrompt(BuildContext context, DatabaseReference ref, {String? id
   final title = TextEditingController(text: (old?['title'] ?? '').toString());
   final content = TextEditingController(text: (old?['content'] ?? '').toString());
   final imageUrl = TextEditingController(text: (old?['imageUrl'] ?? '').toString());
-  String category = promptCategories.contains(old?['category']) ? old!['category'].toString() : promptCategories.first;
+  final categoryOptions = await loadPromptCategoryNames();
+  String category = categoryOptions.contains(old?['category']) ? old!['category'].toString() : categoryOptions.first;
   bool trending = old?['isTrending'] == true;
   bool uploadingImage = false;
   final formKey = GlobalKey<FormState>();
@@ -1055,7 +1179,7 @@ Future<void> editPrompt(BuildContext context, DatabaseReference ref, {String? id
       DropdownButtonFormField<String>(
         initialValue: category,
         decoration: const InputDecoration(labelText: 'Category', border: OutlineInputBorder()),
-        items: promptCategories.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
+        items: categoryOptions.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
         onChanged: (v) { if (v != null) setDialogState(() => category = v); },
       ),
       SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Mark as Trending'), value: trending, onChanged: (v) => setDialogState(() => trending = v)),
