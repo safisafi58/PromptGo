@@ -179,7 +179,7 @@ jobs:
                       "compileOptions {\n        coreLibraryDesugaringEnabled true",
                       1,
                   )
-              if "coreLibraryDesugaring" not in config:
+              if "coreLibraryDesugaring '" not in config:
                   config += "\ndependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'\n}\n"
           gradle.write_text(config)
           print("Android notification permission, channel and desugaring configured.")
