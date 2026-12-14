@@ -1097,7 +1097,7 @@ class _AdminCategoriesPageState extends State<AdminCategoriesPage> {
       const extensions = ['.jpg', '.jpeg', '.png', '.webp', '.gif'];
       Future<void> scanFolder(String folder) async {
         if (!visited.add(folder)) return;
-        final files = await storage.list(folder);
+        final files = await storage.list(path: folder);
         for (final file in files) {
           final itemPath = folder.isEmpty ? file.name : '$folder/${file.name}';
           final lower = file.name.toLowerCase();
@@ -1882,3 +1882,112 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
           ]))),
       ]),
   );
+}).hasMatch(lower)) {
+            images.add(itemPath);
+          }
+        }
+      }
+      await scanFolder('');
+      images.sort((a, b) => b.compareTo(a));
+      if (!mounted) return;
+      if (images.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No previously uploaded images found.')));
+        return;
+      }
+      final selected = await showDialog<String>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Choose an uploaded image'),
+          content: SizedBox(
+            width: double.maxFinite,
+            height: 420,
+            child: GridView.builder(
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 3, crossAxisSpacing: 8, mainAxisSpacing: 8,
+              ),
+              itemCount: images.length,
+              itemBuilder: (context, index) {
+                final path = images[index];
+                final url = storage.getPublicUrl(path);
+                return InkWell(
+                  onTap: () => Navigator.pop(dialogContext, path),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: Image.network(url, fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => const ColoredBox(
+                        color: Colors.black12,
+                        child: Icon(Icons.broken_image_outlined),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+          ],
+        ),
+      );
+      if (selected == null) return;
+      final url = storage.getPublicUrl(selected);
+      var id = savedId ?? '';
+      if (id.isEmpty) {
+        final snapshot = await _ref.get();
+        if (snapshot.value is Map) {
+          for (final entry in (snapshot.value as Map).entries) {
+            if (entry.value is Map && (entry.value['name'] ?? '').toString() == name) {
+              id = entry.key.toString();
+              break;
+            }
+          }
+        }
+      }
+      if (id.isEmpty) {
+        await _ref.push().set({'name': name, 'imageUrl': url, 'createdAt': ServerValue.timestamp});
+      } else {
+        await _ref.child(id).update({'name': name, 'imageUrl': url, 'updatedAt': ServerValue.timestamp});
+      }
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Saved existing image for $name.')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not load uploaded images: $e')));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Manage categories')),
+    floatingActionButton: FloatingActionButton.extended(onPressed: _busy ? null : _createCategory, icon: const Icon(Icons.add), label: const Text('New category')),
+    body: StreamBuilder<DatabaseEvent>(stream: _ref.onValue, builder: (context, snapshot) {
+      final saved = <String, Map<String, dynamic>>{};
+      final raw = snapshot.data?.snapshot.value;
+      if (raw is Map) {
+        for (final entry in raw.entries) {
+          if (entry.value is! Map) continue;
+          final data = Map<String, dynamic>.from(entry.value as Map);
+          final name = (data['name'] ?? '').toString().trim();
+          if (name.isNotEmpty) saved[name] = {'id': entry.key.toString(), ...data};
+        }
+      }
+      final names = <String>{...promptCategories, ...saved.keys}.toList()..sort();
+      return ListView(padding: const EdgeInsets.fromLTRB(14, 14, 14, 100), children: [
+        const Padding(padding: EdgeInsets.only(bottom: 12), child: Text('Choose a photo for each category. Only categories that contain prompts are shown in the User app.', style: TextStyle(height: 1.4))),
+        if (snapshot.hasError) Text('Could not load categories: ${snapshot.error}'),
+        for (final name in names)
+          Card(child: ListTile(
+            leading: CircleAvatar(
+              radius: 27,
+              backgroundImage: ((saved[name]?['imageUrl'] ?? '').toString().startsWith('http')) ? NetworkImage(saved[name]!['imageUrl'].toString()) : null,
+              child: ((saved[name]?['imageUrl'] ?? '').toString().isEmpty) ? const Icon(Icons.category_outlined) : null,
+            ),
+            title: Text(name, style: const TextStyle(fontWeight: FontWeight.w800)),
+            subtitle: Text(((saved[name]?['imageUrl'] ?? '').toString().isEmpty) ? 'No category image selected' : 'Category image saved'),
+            trailing: IconButton(tooltip: 'Choose category image', onPressed: _busy ? null : () => _chooseImage(name, saved[name]?['id']?.toString()), icon: const Icon(Icons.photo_library_outlined)),
+          )),
+      ]);
+    }),
+  );
+}
+
