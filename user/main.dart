@@ -184,6 +184,20 @@ Future<void> _recordPromptCopy(String promptId, String title, {bool isShort = fa
   }
 }
 
+Widget _imageWithBlurBackground(String imageUrl, {BoxFit foregroundFit = BoxFit.contain}) {
+  return ClipRect(child: Stack(fit: StackFit.expand, children: [
+    ImageFiltered(
+      imageFilter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+      child: Transform.scale(
+        scale: 1.18,
+        child: Image.network(imageUrl, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+      ),
+    ),
+    Container(color: Colors.black.withValues(alpha: 0.12)),
+    Image.network(imageUrl, fit: foregroundFit, errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.broken_image_outlined))),
+  ]));
+}
+
 final ValueNotifier<ThemeMode> promptGoThemeMode = ValueNotifier<ThemeMode>(ThemeMode.system);
 final ValueNotifier<Color> promptGoAccent = ValueNotifier<Color>(const Color(0xff6750a4));
 
@@ -786,20 +800,6 @@ class _PromptLibraryState extends State<PromptLibrary> {
     ));
   }
 
-
-  Widget _imageWithBlurBackground(String imageUrl, {BoxFit foregroundFit = BoxFit.contain}) {
-    return ClipRect(child: Stack(fit: StackFit.expand, children: [
-      ImageFiltered(
-        imageFilter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-        child: Transform.scale(
-          scale: 1.18,
-          child: Image.network(imageUrl, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
-        ),
-      ),
-      Container(color: Colors.black.withValues(alpha: 0.12)),
-      Image.network(imageUrl, fit: foregroundFit, errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.broken_image_outlined))),
-    ]));
-  }
 
   Widget _buildCategoryCircle(BuildContext context, String name, String imageUrl, bool selected, VoidCallback onTap) {
     final color = Theme.of(context).colorScheme.primary;
