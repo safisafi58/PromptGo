@@ -1094,6 +1094,7 @@ class _AdminCategoriesPageState extends State<AdminCategoriesPage> {
     try {
       final images = <String>[];
       final visited = <String>{};
+      const extensions = ['.jpg', '.jpeg', '.png', '.webp', '.gif'];
       Future<void> scanFolder(String folder) async {
         if (!visited.add(folder)) return;
         final files = await storage.list(folder);
@@ -1102,7 +1103,9 @@ class _AdminCategoriesPageState extends State<AdminCategoriesPage> {
           final lower = file.name.toLowerCase();
           if (file.id == null) {
             await scanFolder(itemPath);
-          } else if (RegExp(r'\\.(jpg|jpeg|png|webp|gif)
+          } else if (extensions.any((ext) => lower.endsWith(ext))) {
+            images.add(itemPath);
+          }
         }
       }
       await scanFolder('');
