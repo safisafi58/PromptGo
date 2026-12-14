@@ -1089,20 +1089,77 @@ class _AdminCategoriesPageState extends State<AdminCategoriesPage> {
   }
 
   Future<void> _chooseImage(String name, String? savedId) async {
-    final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 84, maxWidth: 1200);
-    if (picked == null) return;
+    final storage = Supabase.instance.client.storage.from('promptgo-media');
     setState(() => _busy = true);
     try {
-      final path = 'categories/${DateTime.now().millisecondsSinceEpoch}.jpg';
-      final storage = Supabase.instance.client.storage.from('promptgo-media');
-      await storage.uploadBinary(path, await picked.readAsBytes(), fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: true));
-      final url = storage.getPublicUrl(path);
+      final images = <String>[];
+      final visited = <String>{};
+      Future<void> scanFolder(String folder) async {
+        if (!visited.add(folder)) return;
+        final files = await storage.list(folder);
+        for (final file in files) {
+          final itemPath = folder.isEmpty ? file.name : '$folder/${file.name}';
+          final lower = file.name.toLowerCase();
+          if (RegExp(r'\\.(jpg|jpeg|png|webp|gif)$').hasMatch(lower)) {
+            images.add(itemPath);
+          } else {
+            await scanFolder(itemPath);
+          }
+        }
+      }
+      await scanFolder('');
+      images.sort((a, b) => b.compareTo(a));
+      if (!mounted) return;
+      if (images.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No previously uploaded images found.')));
+        return;
+      }
+      final selected = await showDialog<String>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Choose an uploaded image'),
+          content: SizedBox(
+            width: double.maxFinite,
+            height: 420,
+            child: GridView.builder(
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 3, crossAxisSpacing: 8, mainAxisSpacing: 8,
+              ),
+              itemCount: images.length,
+              itemBuilder: (context, index) {
+                final path = images[index];
+                final url = storage.getPublicUrl(path);
+                return InkWell(
+                  onTap: () => Navigator.pop(dialogContext, path),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: Image.network(url, fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => const ColoredBox(
+                        color: Colors.black12,
+                        child: Icon(Icons.broken_image_outlined),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+          ],
+        ),
+      );
+      if (selected == null) return;
+      final url = storage.getPublicUrl(selected);
       var id = savedId ?? '';
       if (id.isEmpty) {
         final snapshot = await _ref.get();
         if (snapshot.value is Map) {
           for (final entry in (snapshot.value as Map).entries) {
-            if (entry.value is Map && (entry.value['name'] ?? '').toString() == name) { id = entry.key.toString(); break; }
+            if (entry.value is Map && (entry.value['name'] ?? '').toString() == name) {
+              id = entry.key.toString();
+              break;
+            }
           }
         }
       }
@@ -1111,9 +1168,9 @@ class _AdminCategoriesPageState extends State<AdminCategoriesPage> {
       } else {
         await _ref.child(id).update({'name': name, 'imageUrl': url, 'updatedAt': ServerValue.timestamp});
       }
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Image saved for $name.')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Saved existing image for $name.')));
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Category image upload failed: $e')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not load uploaded images: $e')));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
