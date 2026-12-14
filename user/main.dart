@@ -5,6 +5,8 @@ import 'dart:ui' as ui;
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_database/firebase_database.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
@@ -319,6 +321,79 @@ const firebaseOptions = FirebaseOptions(
   projectId: 'romptgo',
   databaseURL: 'https://romptgo-default-rtdb.firebaseio.com',
 );
+
+const AndroidNotificationChannel _promptGoNotificationChannel = AndroidNotificationChannel(
+  'promptgo_new_posts',
+  'New PromptGo posts',
+  description: 'Notifications when new prompts are published.',
+  importance: Importance.max,
+);
+
+final FlutterLocalNotificationsPlugin _promptGoLocalNotifications =
+    FlutterLocalNotificationsPlugin();
+bool _promptGoNotificationsInitialized = false;
+
+Future<void> _showPromptGoNotification(String title, String body) async {
+  try {
+    await _promptGoLocalNotifications.show(
+      DateTime.now().millisecondsSinceEpoch.remainder(2147483647),
+      title,
+      body,
+      const NotificationDetails(
+        android: AndroidNotificationDetails(
+          'promptgo_new_posts',
+          'New PromptGo posts',
+          channelDescription: 'Notifications when new prompts are published.',
+          importance: Importance.max,
+          priority: Priority.high,
+        ),
+      ),
+    );
+  } catch (e) {
+    debugPrint('PromptGo foreground notification failed: $e');
+  }
+}
+
+Future<void> _initializePromptGoNotifications() async {
+  if (_promptGoNotificationsInitialized) return;
+  _promptGoNotificationsInitialized = true;
+  try {
+    await _promptGoLocalNotifications.initialize(
+      const InitializationSettings(
+        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+      ),
+    );
+    final androidNotifications = _promptGoLocalNotifications
+        .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin>();
+    await androidNotifications?.createNotificationChannel(
+      _promptGoNotificationChannel,
+    );
+
+    final permission = await FirebaseMessaging.instance.requestPermission(
+      alert: true,
+      badge: true,
+      sound: true,
+    );
+    if (permission.authorizationStatus == AuthorizationStatus.denied) {
+      debugPrint('PromptGo notification permission was denied by the user.');
+      return;
+    }
+
+    await FirebaseMessaging.instance.subscribeToTopic('promptgo_new_posts');
+    FirebaseMessaging.onMessage.listen((message) {
+      final notification = message.notification;
+      if (notification == null) return;
+      unawaited(_showPromptGoNotification(
+        notification.title ?? 'New PromptGo post',
+        notification.body ?? 'A new prompt has been published.',
+      ));
+    });
+  } catch (e) {
+    _promptGoNotificationsInitialized = false;
+    debugPrint('PromptGo notification initialization failed: $e');
+  }
+}
 const promptCategories = <String>[
   'All', 'Short Prompts', 'New', 'Trending', 'Video Prompt', 'Kids', 'DP Maker',
   'Game', 'Cinematic', 'Anime & Cartoon',
@@ -369,6 +444,11 @@ class _PromptGoBootstrapState extends State<PromptGoBootstrap> {
       // Start Firebase without blocking the first screen. OnlineGate waits
       // for this future before making any Realtime Database request.
       promptGoFirebaseReady ??= _initializePromptGoFirebase();
+      unawaited(promptGoFirebaseReady!.then((_) async {
+        await _initializePromptGoNotifications();
+      }).catchError((Object error) {
+        debugPrint('PromptGo notifications could not start: $error');
+      }));
 
       SharedPreferences? prefs;
       try {
