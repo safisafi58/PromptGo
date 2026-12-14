@@ -881,7 +881,7 @@ class _PromptLibraryState extends State<PromptLibrary> {
               final p = posts[index];
               final url = (p['imageUrl'] ?? '').toString();
               return Padding(padding: const EdgeInsets.only(right: 10), child: ClipRRect(borderRadius: BorderRadius.circular(18), child: Stack(fit: StackFit.expand, children: [
-                if (url.isNotEmpty) _imageWithBlurBackground(url, foregroundFit: BoxFit.contain) else Container(color: Theme.of(context).colorScheme.primaryContainer),
+                if (url.isNotEmpty) Image.network(url, fit: BoxFit.contain, errorBuilder: (_, __, ___) => Container(color: Theme.of(context).colorScheme.primaryContainer, child: const Icon(Icons.broken_image_outlined))) else Container(color: Theme.of(context).colorScheme.primaryContainer),
                 DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.black.withValues(alpha: 0.02), Colors.black.withValues(alpha: 0.78)]))),
                 Positioned(left: 16, right: 16, bottom: 14, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text((p['category'] ?? '').toString().toUpperCase(), style: const TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.1)),
