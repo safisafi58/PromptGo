@@ -25,8 +25,8 @@ jobs:
       - name: Deploy Firebase Functions
         shell: bash
         env:
-          FIREBASE_SERVICE_ACCOUNT_PROMPTGO: \${{ secrets.FIREBASE_SERVICE_ACCOUNT_PROMPTGO }}
-          FIREBASE_TOKEN: \${{ secrets.FIREBASE_TOKEN }}
+          FIREBASE_SERVICE_ACCOUNT_PROMPTGO: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_PROMPTGO }}
+          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
         run: |
           set -e
           if [ -n "$FIREBASE_SERVICE_ACCOUNT_PROMPTGO" ]; then
