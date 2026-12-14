@@ -149,7 +149,7 @@ jobs:
           text = manifest.read_text()
           permission = '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />'
           if "android.permission.POST_NOTIFICATIONS" not in text:
-              text = text.replace("    <application", permission + "\\n    <application", 1)
+              text = text.replace("    <application", permission + "\n    <application", 1)
           metadata = """        <meta-data
                       android:name="com.google.firebase.messaging.default_notification_channel_id"
                       android:value="promptgo_new_posts" />
@@ -167,20 +167,20 @@ jobs:
               if "isCoreLibraryDesugaringEnabled" not in config:
                   config = config.replace(
                       "compileOptions {",
-                      "compileOptions {\\n        isCoreLibraryDesugaringEnabled = true",
+                      "compileOptions {\n        isCoreLibraryDesugaringEnabled = true",
                       1,
                   )
               if "coreLibraryDesugaring(" not in config:
-                  config += '\\ndependencies {\\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\\n}\\n'
+                  config += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
           else:
               if "coreLibraryDesugaringEnabled" not in config:
                   config = config.replace(
                       "compileOptions {",
-                      "compileOptions {\\n        coreLibraryDesugaringEnabled true",
+                      "compileOptions {\n        coreLibraryDesugaringEnabled true",
                       1,
                   )
               if "coreLibraryDesugaring" not in config:
-                  config += "\\ndependencies {\\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'\\n}\\n"
+                  config += "\ndependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'\n}\n"
           gradle.write_text(config)
           print("Android notification permission, channel and desugaring configured.")
           PY
