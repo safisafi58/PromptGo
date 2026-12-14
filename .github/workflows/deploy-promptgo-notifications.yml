@@ -1,0 +1,39 @@
+name: Deploy PromptGo Firebase Notifications
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-functions:
+    name: Deploy PromptGo notification functions
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install Firebase CLI
+        run: npm install --global firebase-tools
+
+      - name: Deploy Firebase Functions
+        shell: bash
+        env:
+          FIREBASE_SERVICE_ACCOUNT_PROMPTGO: \${{ secrets.FIREBASE_SERVICE_ACCOUNT_PROMPTGO }}
+          FIREBASE_TOKEN: \${{ secrets.FIREBASE_TOKEN }}
+        run: |
+          set -e
+          if [ -n "$FIREBASE_SERVICE_ACCOUNT_PROMPTGO" ]; then
+            printf '%s' "$FIREBASE_SERVICE_ACCOUNT_PROMPTGO" > "$RUNNER_TEMP/promptgo-service-account.json"
+            export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/promptgo-service-account.json"
+          elif [ -z "$FIREBASE_TOKEN" ]; then
+            echo "::error::Add FIREBASE_SERVICE_ACCOUNT_PROMPTGO or FIREBASE_TOKEN in GitHub Actions secrets before deploying."
+            exit 1
+          fi
+          firebase deploy --only functions --project romptgo --non-interactive
