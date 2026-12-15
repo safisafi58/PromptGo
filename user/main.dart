@@ -957,7 +957,19 @@ class _PromptLibraryState extends State<PromptLibrary> {
   Widget _buildCategoryCircle(BuildContext context, String name, String imageUrl, bool selected, VoidCallback onTap) {
     final color = Theme.of(context).colorScheme.primary;
     final icon = name == 'All' ? Icons.grid_view_rounded : name == 'New' ? Icons.fiber_new_rounded : name == 'Trending' ? Icons.local_fire_department_rounded : Icons.auto_awesome_rounded;
-    return Padding(
+    return TweenAnimationBuilder<double>(
+      key: ValueKey('category-$name'),
+      tween: Tween<double>(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 520),
+      curve: Curves.easeOutCubic,
+      builder: (context, animation, child) => Opacity(
+        opacity: animation,
+        child: Transform.translate(
+          offset: Offset(0, 12 * (1 - animation)),
+          child: child,
+        ),
+      ),
+      child: Padding(
       padding: const EdgeInsets.only(right: 9),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
@@ -980,6 +992,7 @@ class _PromptLibraryState extends State<PromptLibrary> {
             ])),
           ]),
         ),
+      ),
       ),
     );
   }
