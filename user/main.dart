@@ -805,7 +805,6 @@ class _PromptLibraryState extends State<PromptLibrary> {
 
           final shownCount = visible.length < _itemsToShow ? visible.length : _itemsToShow;
           return SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            _buildWelcomeHero(context),
             _buildLatestPostsSlider(context),
             Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 16), child: TextField(
               controller: searchController,
@@ -934,32 +933,6 @@ class _PromptLibraryState extends State<PromptLibrary> {
             ])),
           ]),
         ),
-      ),
-    );
-  }
-
-  Widget _buildWelcomeHero(BuildContext context) {
-    final colors = [Theme.of(context).colorScheme.primary, const Color(0xff5141a8), const Color(0xff087f9d)];
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(19, 20, 16, 18),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: colors),
-          borderRadius: BorderRadius.circular(25),
-          boxShadow: [BoxShadow(color: colors.first.withValues(alpha: .28), blurRadius: 22, offset: const Offset(0, 10))],
-        ),
-        child: Stack(children: [
-          Positioned(right: -10, top: -20, child: Icon(Icons.auto_awesome_rounded, size: 112, color: Colors.white.withValues(alpha: .10))),
-          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5), decoration: BoxDecoration(color: Colors.white.withValues(alpha: .16), borderRadius: BorderRadius.circular(30)), child: const Text('YOUR CREATIVE AI TOOLKIT', style: TextStyle(color: Colors.white, fontSize: 8, letterSpacing: 1.3, fontWeight: FontWeight.w900))),
-            const SizedBox(height: 13),
-            const Text('Turn ideas into\nsomething amazing.', style: TextStyle(color: Colors.white, fontSize: 23, height: 1.12, fontWeight: FontWeight.w900, letterSpacing: -.5)),
-            const SizedBox(height: 8),
-            const Text('Discover prompts. Create without limits.', style: TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w600)),
-            const SizedBox(height: 15),
-          ]),
-        ]),
       ),
     );
   }
