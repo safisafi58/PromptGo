@@ -11,6 +11,8 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
+import 'package:gal/gal.dart';
+import 'package:http/http.dart' as http;
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:share_plus/share_plus.dart';
@@ -1153,15 +1155,56 @@ class ShortPromptsPage extends StatelessWidget {
  }
 }
 
-class PromptImageViewer extends StatelessWidget {
+class PromptImageViewer extends StatefulWidget {
   final String imageUrl;
   const PromptImageViewer({super.key, required this.imageUrl});
+  @override
+  State<PromptImageViewer> createState() => _PromptImageViewerState();
+}
+
+class _PromptImageViewerState extends State<PromptImageViewer> {
+  bool _saving = false;
+
+  Future<void> _downloadImage() async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      final response = await http.get(Uri.parse(widget.imageUrl)).timeout(const Duration(seconds: 45));
+      if (response.statusCode < 200 || response.statusCode >= 300 || response.bodyBytes.isEmpty) {
+        throw Exception('Image download failed');
+      }
+      await Gal.putImageBytes(
+        response.bodyBytes,
+        name: 'PromptGo_${DateTime.now().millisecondsSinceEpoch}',
+        album: 'PromptGo',
+      );
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Image saved to gallery')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not save image: $e')));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: Colors.black,
-    appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white, title: const Text('View image'), elevation: 0),
-    body: Center(child: InteractiveViewer(minScale: 0.5, maxScale: 5, child: Image.network(imageUrl, fit: BoxFit.contain, width: double.infinity, errorBuilder: (_, __, ___) => const Icon(Icons.broken_image_outlined, color: Colors.white, size: 56)))),
+    appBar: AppBar(
+      backgroundColor: Colors.black,
+      foregroundColor: Colors.white,
+      title: const Text('View image'),
+      elevation: 0,
+      actions: [
+        IconButton(
+          tooltip: 'Download image',
+          onPressed: _saving ? null : _downloadImage,
+          icon: _saving
+              ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+              : const Icon(Icons.download_rounded),
+        ),
+      ],
+    ),
+    body: Center(child: InteractiveViewer(minScale: 0.5, maxScale: 5, child: Image.network(widget.imageUrl, fit: BoxFit.contain, width: double.infinity, errorBuilder: (_, __, ___) => const Icon(Icons.broken_image_outlined, color: Colors.white, size: 56)))),
   );
 }
 
@@ -1211,7 +1254,7 @@ class _PromptDetailPageState extends State<PromptDetailPage> {
     return Scaffold(
       appBar: AppBar(title: const Text('Prompt studio'), actions: [IconButton(onPressed: () => Share.share(fullText), icon: const Icon(Icons.share_outlined))]),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: [
-        if (imageUrl.isNotEmpty) GestureDetector(onTap: () async { await PromptGoAds.instance.onUserClick(); if (context.mounted) Navigator.push(context, MaterialPageRoute(builder: (_) => PromptImageViewer(imageUrl: imageUrl))); }, child: ClipRRect(borderRadius: BorderRadius.circular(24), child: Container(height: math.min(MediaQuery.of(context).size.height * 0.48, 340), width: double.infinity, color: Theme.of(context).colorScheme.surfaceContainerHighest, alignment: Alignment.center, child: Image.network(imageUrl, fit: BoxFit.contain, width: double.infinity, height: double.infinity, errorBuilder: (_, __, ___) => const Icon(Icons.broken_image_outlined, size: 45))))),
+        if (imageUrl.isNotEmpty) GestureDetector(onTap: () async { await PromptGoAds.instance.onUserClick(); if (context.mounted) Navigator.push(context, MaterialPageRoute(builder: (_) => PromptImageViewer(imageUrl: imageUrl))); }, child: ClipRRect(borderRadius: BorderRadius.circular(24), child: Container(height: math.min(MediaQuery.of(context).size.height * 0.48, 340), width: double.infinity, color: Theme.of(context).colorScheme.surfaceContainerHighest, alignment: Alignment.center, child: _imageWithBlurBackground(imageUrl, foregroundFit: BoxFit.contain)))),
         const SizedBox(height: 18),
         Container(padding: const EdgeInsets.all(17), decoration: BoxDecoration(gradient: LinearGradient(colors: [Theme.of(context).colorScheme.primary.withValues(alpha: .15), Theme.of(context).colorScheme.tertiary.withValues(alpha: .08)]), borderRadius: BorderRadius.circular(22), border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: .16))), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6), decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary, borderRadius: BorderRadius.circular(30)), child: Text((widget.prompt['category'] ?? 'AI PROMPT').toString().toUpperCase(), style: const TextStyle(color: Colors.white, fontSize: 9, letterSpacing: .8, fontWeight: FontWeight.w900))),
