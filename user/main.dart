@@ -686,34 +686,31 @@ class PromptGoOnboarding extends StatefulWidget {
   State<PromptGoOnboarding> createState() => _PromptGoOnboardingState();
 }
 
-class _PromptGoOnboardingState extends State<PromptGoOnboarding> {
+class _PromptGoOnboardingState extends State<PromptGoOnboarding> with SingleTickerProviderStateMixin {
   final PageController _pages = PageController();
   int _index = 0;
+  late final AnimationController _flight = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400))..repeat();
 
   List<Map<String, dynamic>> get _slides => [
     {
       'icon': Icons.auto_awesome_rounded,
       'title': promptGoLanguage.value == 'Pashto' ? 'خپل خلاقیت راویښ کړئ' : 'Unlock your creativity',
       'body': promptGoLanguage.value == 'Pashto' ? 'زرګونه چمتو AI پرامپټونه ومومئ او نوې نظریې جوړې کړئ.' : 'Discover ready-to-use AI prompts and turn fresh ideas into amazing creations.',
-      'colors': [const Color(0xff6750a4), const Color(0xff9b70ed)],
     },
     {
       'icon': Icons.category_rounded,
       'title': promptGoLanguage.value == 'Pashto' ? 'هر څه په کټګوریو کې' : 'Explore by categories',
       'body': promptGoLanguage.value == 'Pashto' ? 'د عکسونو، ویډیو، انیمې، لوګو او نورو لپاره خپل مناسب پرامپټ ژر پیدا کړئ.' : 'Find the right prompt for photos, videos, anime, logos, and much more.',
-      'colors': [const Color(0xff087f9d), const Color(0xff35b9c9)],
     },
     {
       'icon': Icons.content_copy_rounded,
       'title': promptGoLanguage.value == 'Pashto' ? 'کاپي او جوړول پیل کړئ' : 'Copy and create',
       'body': promptGoLanguage.value == 'Pashto' ? 'پرامپټ کاپي کړئ او په ChatGPT یا Gemini کې یې وکاروئ.' : 'Copy a prompt and use it with ChatGPT or Gemini to bring your ideas to life.',
-      'colors': [const Color(0xffd64b78), const Color(0xffff8a65)],
     },
     {
       'icon': Icons.bookmark_add_rounded,
       'title': promptGoLanguage.value == 'Pashto' ? 'خپل خوښ پرامپټونه وساتئ' : 'Save your favorites',
       'body': promptGoLanguage.value == 'Pashto' ? 'غوره پرامپټونه په خوښ شویو کې خوندي کړئ او هر وخت یې بېرته پیدا کړئ. خپل پرامپټونه له ملګرو سره د عکس او لینک په ګډون شریک کړئ.' : 'Save your favorite prompts to find them anytime, and share prompts with friends along with their image and app link.',
-      'colors': [const Color(0xff16845b), const Color(0xff55c98b)],
     },
   ];
 
@@ -729,6 +726,7 @@ class _PromptGoOnboardingState extends State<PromptGoOnboarding> {
   @override
   void dispose() {
     _pages.dispose();
+    _flight.dispose();
     super.dispose();
   }
 
@@ -737,7 +735,6 @@ class _PromptGoOnboardingState extends State<PromptGoOnboarding> {
     final theme = Theme.of(context);
     final slides = _slides;
     final slide = slides[_index];
-    final colors = slide['colors'] as List<Color>;
     final isPashto = promptGoLanguage.value == 'Pashto';
     return Scaffold(
       body: SafeArea(
@@ -765,7 +762,6 @@ class _PromptGoOnboardingState extends State<PromptGoOnboarding> {
                   onPageChanged: (value) => setState(() => _index = value),
                   itemBuilder: (context, i) {
                     final item = slides[i];
-                    final itemColors = item['colors'] as List<Color>;
                     return Padding(
                       padding: const EdgeInsets.symmetric(vertical: 18),
                       child: Column(
@@ -775,20 +771,33 @@ class _PromptGoOnboardingState extends State<PromptGoOnboarding> {
                             width: double.infinity,
                             height: MediaQuery.of(context).size.height * .39,
                             decoration: BoxDecoration(
+                              color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: .42),
                               borderRadius: BorderRadius.circular(34),
-                              gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: itemColors),
-                              boxShadow: [BoxShadow(color: itemColors.first.withValues(alpha: .28), blurRadius: 30, offset: const Offset(0, 15))],
+                              border: Border.all(color: theme.colorScheme.outlineVariant.withValues(alpha: .45)),
                             ),
                             child: Stack(
                               alignment: Alignment.center,
+                              clipBehavior: Clip.hardEdge,
                               children: [
-                                Positioned(top: 25, right: 28, child: Icon(Icons.auto_awesome, size: 48, color: Colors.white.withValues(alpha: .22))),
-                                Positioned(bottom: 28, left: 28, child: Icon(Icons.blur_on_rounded, size: 72, color: Colors.white.withValues(alpha: .16))),
-                                Container(
-                                  width: 154, height: 154,
-                                  decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: .16), border: Border.all(color: Colors.white.withValues(alpha: .28), width: 1.5)),
-                                  child: Icon(item['icon'] as IconData, size: 76, color: Colors.white),
+                                AnimatedBuilder(
+                                  animation: _flight,
+                                  builder: (context, child) {
+                                    final t = _flight.value;
+                                    final opacity = t < .12 ? t / .12 : (t > .82 ? (1 - t) / .18 : 1.0);
+                                    return Positioned(
+                                      left: 18 + (MediaQuery.of(context).size.width - 100) * t,
+                                      top: MediaQuery.of(context).size.height * .25 * (1 - t) + 18,
+                                      child: Opacity(
+                                        opacity: opacity.clamp(0.0, 1.0),
+                                        child: Transform.rotate(
+                                          angle: -.48,
+                                          child: Icon(Icons.send_rounded, size: 34, color: theme.colorScheme.primary.withValues(alpha: .78)),
+                                        ),
+                                      ),
+                                    );
+                                  },
                                 ),
+                                Icon(item['icon'] as IconData, size: 104, color: theme.colorScheme.primary),
                               ],
                             ),
                           ),
