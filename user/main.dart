@@ -1431,82 +1431,87 @@ class ForceUpdatePage extends StatelessWidget {
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
-
   @override
   Widget build(BuildContext context) {
     final accentOptions = <MapEntry<String, Color>>[
-      const MapEntry('Purple', Color(0xff6750a4)),
-      const MapEntry('Blue', Color(0xff1565c0)),
-      const MapEntry('Teal', Color(0xff00897b)),
-      const MapEntry('Orange', Color(0xffef6c00)),
+      const MapEntry('Purple', Color(0xff6750a4)), const MapEntry('Blue', Color(0xff1565c0)),
+      const MapEntry('Teal', Color(0xff00897b)), const MapEntry('Orange', Color(0xffef6c00)),
     ];
+    final theme = Theme.of(context);
+    final accent = theme.colorScheme.primary;
+    Widget heading(String title, IconData icon) => Padding(
+      padding: const EdgeInsets.fromLTRB(4, 22, 4, 10),
+      child: Row(children: [Icon(icon, size: 19, color: accent), const SizedBox(width: 9), Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900))]),
+    );
     return Scaffold(
       appBar: AppBar(title: Text(pg('Settings'))),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
-        children: [
-          Container(padding: const EdgeInsets.all(18), decoration: BoxDecoration(gradient: LinearGradient(colors: [Theme.of(context).colorScheme.primary, const Color(0xff167f9e)]), borderRadius: BorderRadius.circular(23)), child: const Row(children: [Icon(Icons.tune_rounded, color: Colors.white, size: 32), SizedBox(width: 14), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Make PromptGo yours', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)), SizedBox(height: 4), Text('Personalize your creative space', style: TextStyle(color: Colors.white70, fontSize: 11))]))])),
-          const SizedBox(height: 22),
-          Text(pg('Language'), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
-          const SizedBox(height: 9),
-          Card(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6), child: DropdownButtonFormField<String>(
-            initialValue: promptGoLanguage.value,
-            isExpanded: true,
-            decoration: InputDecoration(labelText: pg('Choose language'), border: const OutlineInputBorder()),
-            items: promptGoLanguages.map((language) => DropdownMenuItem(value: language, child: Text(language))).toList(),
-            onChanged: (value) async {
-              if (value == null) return;
-              promptGoLanguage.value = value;
-              final prefs = await _safePromptGoPreferences();
-              if (prefs != null) await prefs.setString('promptgo_language', value);
-            },
-          ))),
-          const SizedBox(height: 26),
-          Text(pg('Appearance'), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
-          const SizedBox(height: 9),
-          Card(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6), child: DropdownButtonFormField<ThemeMode>(
-            initialValue: promptGoThemeMode.value,
-            isExpanded: true,
-            decoration: InputDecoration(labelText: pg('Choose appearance'), border: const OutlineInputBorder()),
-            items: [
-              DropdownMenuItem(value: ThemeMode.system, child: Text(pg('Automatic'))),
-              DropdownMenuItem(value: ThemeMode.light, child: Text(pg('Light'))),
-              DropdownMenuItem(value: ThemeMode.dark, child: Text(pg('Dark'))),
-            ],
-            onChanged: (value) async {
-              if (value == null) return;
-              promptGoThemeMode.value = value;
-              final prefs = await _safePromptGoPreferences();
-              if (prefs != null) await prefs.setString('promptgo_theme', value.name);
-            },
-          ))),
-          const SizedBox(height: 26),
-          const Text('Accent color', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
-          const SizedBox(height: 9),
-          DropdownButtonFormField<int>(
-            initialValue: promptGoAccent.value.value,
-            isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Choose accent color', border: OutlineInputBorder()),
-            items: accentOptions.map((entry) => DropdownMenuItem(
-              value: entry.value.value,
-              child: Row(children: [
-                CircleAvatar(radius: 10, backgroundColor: entry.value),
-                const SizedBox(width: 10),
-                Text(entry.key),
-              ]),
-            )).toList(),
-            onChanged: (value) async {
-              if (value == null) return;
-              promptGoAccent.value = Color(value);
-              final prefs = await _safePromptGoPreferences();
-              if (prefs != null) await prefs.setInt('promptgo_accent', value);
-            },
-          ),
-          const SizedBox(height: 24),
-          ListTile(leading: const Icon(Icons.privacy_tip_outlined), title: Text(pgContact('Privacy Policy')), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PrivacyPolicyPage()))),
-          ListTile(leading: const Icon(Icons.info_outline), title: Text(pg('About')), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AboutPromptGoPage()))),
-        ],
-      ),
+      body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
+        Container(height: 164, decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(26),
+          boxShadow: [BoxShadow(color: accent.withValues(alpha: .22), blurRadius: 22, offset: const Offset(0, 10))],
+          gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xff171b3b), Color(0xff45318b), Color(0xff087f9d)]),
+        ), child: Stack(children: [
+          Positioned(right: -12, top: -25, child: Icon(Icons.auto_awesome_rounded, size: 150, color: Colors.white.withValues(alpha: .08))),
+          Padding(padding: const EdgeInsets.all(20), child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.end, children: [
+            Container(padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: Colors.white.withValues(alpha: .14), borderRadius: BorderRadius.circular(15)), child: const Icon(Icons.tune_rounded, color: Colors.white, size: 27)),
+            const SizedBox(height: 13), const Text('Make it yours', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 3), const Text('Customize your PromptGo experience', style: TextStyle(color: Colors.white70, fontSize: 12)),
+          ])),
+        ])),
+        heading(pg('Language'), Icons.language_rounded),
+        Card(elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: theme.colorScheme.outlineVariant.withValues(alpha: .55))),
+          child: Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 8), child: Row(children: [
+            Container(width: 42, height: 42, decoration: BoxDecoration(color: accent.withValues(alpha: .10), borderRadius: BorderRadius.circular(13)), child: Icon(Icons.translate_rounded, color: accent)),
+            const SizedBox(width: 13), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(pg('Choose language'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+              DropdownButtonHideUnderline(child: DropdownButton<String>(value: promptGoLanguages.contains(promptGoLanguage.value) ? promptGoLanguage.value : promptGoLanguages.first, isExpanded: true,
+                items: promptGoLanguages.map((v) => DropdownMenuItem(value: v, child: Text(v, style: const TextStyle(fontSize: 14)))).toList(),
+                onChanged: (v) async { if (v == null) return; promptGoLanguage.value = v; final p = await _safePromptGoPreferences(); if (p != null) await p.setString('promptgo_language', v); },
+              )),
+            ])),
+          ]))),
+        heading(pg('Appearance'), Icons.dark_mode_rounded),
+        Card(elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: theme.colorScheme.outlineVariant.withValues(alpha: .55))),
+          child: Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 8), child: Row(children: [
+            Container(width: 42, height: 42, decoration: BoxDecoration(color: accent.withValues(alpha: .10), borderRadius: BorderRadius.circular(13)), child: Icon(Icons.brightness_6_rounded, color: accent)),
+            const SizedBox(width: 13), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(pg('Choose appearance'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+              DropdownButtonHideUnderline(child: DropdownButton<ThemeMode>(value: promptGoThemeMode.value, isExpanded: true,
+                items: [DropdownMenuItem(value: ThemeMode.system, child: Text(pg('Automatic'))), DropdownMenuItem(value: ThemeMode.light, child: Text(pg('Light'))), DropdownMenuItem(value: ThemeMode.dark, child: Text(pg('Dark')))],
+                onChanged: (v) async { if (v == null) return; promptGoThemeMode.value = v; final p = await _safePromptGoPreferences(); if (p != null) await p.setString('promptgo_theme', v.name); },
+              )),
+            ])),
+          ]))),
+        heading('Accent color', Icons.palette_rounded),
+        Card(elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: theme.colorScheme.outlineVariant.withValues(alpha: .55))),
+          child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Choose your favorite color', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)), const SizedBox(height: 15),
+            Wrap(spacing: 10, runSpacing: 10, children: accentOptions.map((entry) {
+              final selected = promptGoAccent.value.value == entry.value.value;
+              return InkWell(borderRadius: BorderRadius.circular(15), onTap: () async {
+                promptGoAccent.value = entry.value; final p = await _safePromptGoPreferences(); if (p != null) await p.setInt('promptgo_accent', entry.value.value);
+              }, child: AnimatedContainer(duration: const Duration(milliseconds: 180), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(color: entry.value.withValues(alpha: selected ? .16 : .07), borderRadius: BorderRadius.circular(15), border: Border.all(color: selected ? entry.value : theme.colorScheme.outlineVariant, width: selected ? 2 : 1)),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [CircleAvatar(radius: 9, backgroundColor: entry.value), const SizedBox(width: 8), Text(entry.key, style: TextStyle(fontWeight: selected ? FontWeight.w900 : FontWeight.w600)), if (selected) ...[const SizedBox(width: 6), Icon(Icons.check_circle_rounded, size: 16, color: entry.value)]]),
+              ));
+            }).toList()),
+          ]))),
+        heading('More', Icons.more_horiz_rounded),
+        Card(elevation: 0, clipBehavior: Clip.antiAlias, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: theme.colorScheme.outlineVariant.withValues(alpha: .55))),
+          child: Column(children: [
+            ListTile(contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              leading: Container(width: 42, height: 42, decoration: BoxDecoration(color: accent.withValues(alpha: .10), borderRadius: BorderRadius.circular(13)), child: Icon(Icons.privacy_tip_outlined, color: accent)),
+              title: Text(pgContact('Privacy Policy'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)), subtitle: const Text('How your information is handled', style: TextStyle(fontSize: 11)),
+              trailing: const Icon(Icons.chevron_right_rounded), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PrivacyPolicyPage()))),
+            Divider(height: 1, indent: 70, color: theme.colorScheme.outlineVariant.withValues(alpha: .55)),
+            ListTile(contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              leading: Container(width: 42, height: 42, decoration: BoxDecoration(color: accent.withValues(alpha: .10), borderRadius: BorderRadius.circular(13)), child: Icon(Icons.info_outline_rounded, color: accent)),
+              title: Text(pg('About'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)), subtitle: const Text('Learn more about PromptGo', style: TextStyle(fontSize: 11)),
+              trailing: const Icon(Icons.chevron_right_rounded), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AboutPromptGoPage()))),
+          ])),
+        const SizedBox(height: 20),
+        Center(child: Text('PROMPTGO  •  IDEAS INTO ACTION', style: TextStyle(fontSize: 9, letterSpacing: 1.4, fontWeight: FontWeight.w800, color: theme.colorScheme.onSurfaceVariant))),
+      ]),
     );
   }
 }
