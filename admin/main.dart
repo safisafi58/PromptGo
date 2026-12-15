@@ -764,8 +764,14 @@ Future<void> addTelegramPrompt(BuildContext context, DatabaseReference ref) asyn
                   ...currentAdminAttribution(),
                 };
                 await ref.push().set(data);
+                final notificationSent = await AdminApi.notifyNewPost(
+                  'New PromptGo post',
+                  (data['title'] ?? 'A new prompt has been published.').toString(),
+                );
                 if (dialogContext.mounted) Navigator.pop(dialogContext);
-                if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Telegram photo and prompt imported successfully.')));
+                if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
+                  notificationSent ? 'Telegram photo and prompt imported successfully.' : 'Post imported, but its notification could not be sent.',
+                )));
               } catch (e) {
                 if (dialogContext.mounted) {
                   setDialogState(() => busy = false);
@@ -802,6 +808,16 @@ class AdminApi {
       return data;
     }
     throw Exception('Unexpected server response.');
+  }
+
+  static Future<bool> notifyNewPost(String title, String body) async {
+    try {
+      await call('send_push_notification', {'title': title, 'body': body});
+      return true;
+    } catch (e) {
+      debugPrint('PromptGo push notification failed: $e');
+      return false;
+    }
   }
 }
 
@@ -1285,7 +1301,15 @@ Future<void> editPrompt(BuildContext context, DatabaseReference ref, {String? id
           if (id == null) ...currentAdminAttribution(),
         };
         try {
-          if (id == null) { await ref.push().set(data); } else { await ref.child(id).update(data); }
+          if (id == null) {
+            await ref.push().set(data);
+            final notificationSent = await AdminApi.notifyNewPost('New PromptGo prompt', title.text.trim());
+            if (!notificationSent && dialogContext.mounted) {
+              ScaffoldMessenger.of(dialogContext).showSnackBar(const SnackBar(content: Text('Prompt saved, but its notification could not be sent.')));
+            }
+          } else {
+            await ref.child(id).update(data);
+          }
           if (dialogContext.mounted) Navigator.pop(dialogContext);
         } catch (e) {
           if (dialogContext.mounted) ScaffoldMessenger.of(dialogContext).showSnackBar(SnackBar(content: Text('Save failed: $e')));
@@ -1369,8 +1393,16 @@ class AdminShortPromptsPage extends StatelessWidget {
      final data=<String,Object>{'title':title.text.trim(),'content':content.text.trim(),'createdAt':old?['createdAt']??ServerValue.timestamp,'updatedAt':ServerValue.timestamp};
      if(image.text.trim().isNotEmpty)data['imageUrl']=image.text.trim();
      if(id==null)data.addAll(currentAdminAttribution());
-     try { if(id==null){await ref.push().set(data);}else{await ref.child(id).update(data);} if(ctx.mounted)Navigator.pop(ctx); }
-     catch(e){if(ctx.mounted)ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content:Text('Save failed: $e')));}
+     try {
+      if(id==null){
+       await ref.push().set(data);
+       final notificationSent=await AdminApi.notifyNewPost('New PromptGo short prompt',title.text.trim());
+       if(!notificationSent && ctx.mounted)ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content:Text('Short prompt saved, but its notification could not be sent.')));
+      }else{
+       await ref.child(id).update(data);
+      }
+      if(ctx.mounted)Navigator.pop(ctx);
+     } catch(e){if(ctx.mounted)ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content:Text('Save failed: $e')));}
     },child:const Text('Save')),
    ],
   )));
