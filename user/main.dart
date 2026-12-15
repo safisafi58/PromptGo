@@ -709,6 +709,12 @@ class _PromptGoOnboardingState extends State<PromptGoOnboarding> {
       'body': promptGoLanguage.value == 'Pashto' ? 'پرامپټ کاپي کړئ او په ChatGPT یا Gemini کې یې وکاروئ.' : 'Copy a prompt and use it with ChatGPT or Gemini to bring your ideas to life.',
       'colors': [const Color(0xffd64b78), const Color(0xffff8a65)],
     },
+    {
+      'icon': Icons.bookmark_add_rounded,
+      'title': promptGoLanguage.value == 'Pashto' ? 'خپل خوښ پرامپټونه وساتئ' : 'Save your favorites',
+      'body': promptGoLanguage.value == 'Pashto' ? 'غوره پرامپټونه په خوښ شویو کې خوندي کړئ او هر وخت یې بېرته پیدا کړئ. خپل پرامپټونه له ملګرو سره د عکس او لینک په ګډون شریک کړئ.' : 'Save your favorite prompts to find them anytime, and share prompts with friends along with their image and app link.',
+      'colors': [const Color(0xff16845b), const Color(0xff55c98b)],
+    },
   ];
 
   Future<void> _finish() async {
