@@ -680,6 +680,163 @@ class PromptGoUser extends StatelessWidget {
   ));
 }
 
+class PromptGoOnboarding extends StatefulWidget {
+  const PromptGoOnboarding({super.key});
+  @override
+  State<PromptGoOnboarding> createState() => _PromptGoOnboardingState();
+}
+
+class _PromptGoOnboardingState extends State<PromptGoOnboarding> {
+  final PageController _pages = PageController();
+  int _index = 0;
+
+  List<Map<String, dynamic>> get _slides => [
+    {
+      'icon': Icons.auto_awesome_rounded,
+      'title': promptGoLanguage.value == 'Pashto' ? 'خپل خلاقیت راویښ کړئ' : 'Unlock your creativity',
+      'body': promptGoLanguage.value == 'Pashto' ? 'زرګونه چمتو AI پرامپټونه ومومئ او نوې نظریې جوړې کړئ.' : 'Discover ready-to-use AI prompts and turn fresh ideas into amazing creations.',
+      'colors': [const Color(0xff6750a4), const Color(0xff9b70ed)],
+    },
+    {
+      'icon': Icons.category_rounded,
+      'title': promptGoLanguage.value == 'Pashto' ? 'هر څه په کټګوریو کې' : 'Explore by categories',
+      'body': promptGoLanguage.value == 'Pashto' ? 'د عکسونو، ویډیو، انیمې، لوګو او نورو لپاره خپل مناسب پرامپټ ژر پیدا کړئ.' : 'Find the right prompt for photos, videos, anime, logos, and much more.',
+      'colors': [const Color(0xff087f9d), const Color(0xff35b9c9)],
+    },
+    {
+      'icon': Icons.content_copy_rounded,
+      'title': promptGoLanguage.value == 'Pashto' ? 'کاپي او جوړول پیل کړئ' : 'Copy and create',
+      'body': promptGoLanguage.value == 'Pashto' ? 'پرامپټ کاپي کړئ او په ChatGPT یا Gemini کې یې وکاروئ.' : 'Copy a prompt and use it with ChatGPT or Gemini to bring your ideas to life.',
+      'colors': [const Color(0xffd64b78), const Color(0xffff8a65)],
+    },
+  ];
+
+  Future<void> _finish() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('promptgo_onboarding_seen', true);
+    } catch (_) {}
+    if (!mounted) return;
+    Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const OnlineGate()));
+  }
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final slides = _slides;
+    final slide = slides[_index];
+    final colors = slide['colors'] as List<Color>;
+    final isPashto = promptGoLanguage.value == 'Pashto';
+    return Scaffold(
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(22, 14, 22, 20),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  promptGoLogo(context, size: 38),
+                  const SizedBox(width: 9),
+                  const Text('PromptGo', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+                  const Spacer(),
+                  TextButton(
+                    onPressed: _finish,
+                    child: Text(isPashto ? 'تېرېدل' : 'Skip', style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontWeight: FontWeight.w700)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Expanded(
+                child: PageView.builder(
+                  controller: _pages,
+                  itemCount: slides.length,
+                  onPageChanged: (value) => setState(() => _index = value),
+                  itemBuilder: (context, i) {
+                    final item = slides[i];
+                    final itemColors = item['colors'] as List<Color>;
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 18),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            width: double.infinity,
+                            height: MediaQuery.of(context).size.height * .39,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(34),
+                              gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: itemColors),
+                              boxShadow: [BoxShadow(color: itemColors.first.withValues(alpha: .28), blurRadius: 30, offset: const Offset(0, 15))],
+                            ),
+                            child: Stack(
+                              alignment: Alignment.center,
+                              children: [
+                                Positioned(top: 25, right: 28, child: Icon(Icons.auto_awesome, size: 48, color: Colors.white.withValues(alpha: .22))),
+                                Positioned(bottom: 28, left: 28, child: Icon(Icons.blur_on_rounded, size: 72, color: Colors.white.withValues(alpha: .16))),
+                                Container(
+                                  width: 154, height: 154,
+                                  decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: .16), border: Border.all(color: Colors.white.withValues(alpha: .28), width: 1.5)),
+                                  child: Icon(item['icon'] as IconData, size: 76, color: Colors.white),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 38),
+                          Text(item['title'] as String, textAlign: TextAlign.center, style: const TextStyle(fontSize: 25, height: 1.2, fontWeight: FontWeight.w900)),
+                          const SizedBox(height: 14),
+                          Text(item['body'] as String, textAlign: TextAlign.center, style: TextStyle(fontSize: 15, height: 1.65, color: theme.colorScheme.onSurfaceVariant)),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: List.generate(slides.length, (i) => AnimatedContainer(
+                  duration: const Duration(milliseconds: 250),
+                  margin: const EdgeInsets.symmetric(horizontal: 4),
+                  width: _index == i ? 25 : 8,
+                  height: 8,
+                  decoration: BoxDecoration(color: _index == i ? theme.colorScheme.primary : theme.colorScheme.outlineVariant, borderRadius: BorderRadius.circular(20)),
+                )),
+              ),
+              const SizedBox(height: 22),
+              SizedBox(
+                width: double.infinity,
+                height: 56,
+                child: FilledButton(
+                  onPressed: () {
+                    if (_index == slides.length - 1) {
+                      _finish();
+                    } else {
+                      _pages.nextPage(duration: const Duration(milliseconds: 380), curve: Curves.easeInOutCubic);
+                    }
+                  },
+                  style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(_index == slides.length - 1 ? (isPashto ? 'پیل کړئ' : 'Get started') : (isPashto ? 'بل' : 'Continue'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                      const SizedBox(width: 9),
+                      const Icon(Icons.arrow_forward_rounded, size: 19),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class PromptGoSplash extends StatefulWidget {
   const PromptGoSplash({super.key});
   @override
@@ -692,8 +849,18 @@ class _PromptGoSplashState extends State<PromptGoSplash> with SingleTickerProvid
   @override
   void initState() {
     super.initState();
-    Future.delayed(const Duration(milliseconds: 1900), () {
-      if (mounted) Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const OnlineGate()));
+    Future.delayed(const Duration(milliseconds: 1900), () async {
+      if (!mounted) return;
+      var seen = false;
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        seen = prefs.getBool('promptgo_onboarding_seen') ?? false;
+      } catch (_) {}
+      if (!mounted) return;
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => seen ? const OnlineGate() : const PromptGoOnboarding()),
+      );
     });
   }
   @override
