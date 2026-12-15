@@ -822,28 +822,23 @@ class _PromptGoOnboardingState extends State<PromptGoOnboarding> with SingleTick
                 )),
               ),
               const SizedBox(height: 22),
-              SizedBox(
-                width: double.infinity,
-                height: 56,
-                child: FilledButton(
-                  onPressed: () {
-                    if (_index == slides.length - 1) {
-                      _finish();
-                    } else {
-                      _pages.nextPage(duration: const Duration(milliseconds: 380), curve: Curves.easeInOutCubic);
-                    }
-                  },
-                  style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(_index == slides.length - 1 ? (isPashto ? 'پیل کړئ' : 'Get started') : (isPashto ? 'بل' : 'Continue'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-                      const SizedBox(width: 9),
-                      const Icon(Icons.arrow_forward_rounded, size: 19),
-                    ],
+              if (_index == slides.length - 1)
+                SizedBox(
+                  width: double.infinity,
+                  height: 56,
+                  child: FilledButton(
+                    onPressed: _finish,
+                    style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(isPashto ? 'دوام ورکړئ' : 'Continue', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                        const SizedBox(width: 9),
+                        const Icon(Icons.arrow_forward_rounded, size: 19),
+                      ],
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
         ),
