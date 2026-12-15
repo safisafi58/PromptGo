@@ -832,7 +832,7 @@ class _PromptGoOnboardingState extends State<PromptGoOnboarding> with SingleTick
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Text(isPashto ? 'دوام ورکړئ' : 'Continue', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                        Text('Continue', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
                         const SizedBox(width: 9),
                         const Icon(Icons.arrow_forward_rounded, size: 19),
                       ],
