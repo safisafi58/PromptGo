@@ -1023,7 +1023,7 @@ class _PromptLibraryState extends State<PromptLibrary> {
     Navigator.push(context, MaterialPageRoute(builder: (_) => PromptDetailPage(prompt: p)));
   }
 
-  Widget _buildDrawer(BuildContext context) => Drawer(width: 200, child: SafeArea(child: ListView(padding: EdgeInsets.zero, children: [
+  Widget _buildDrawer(BuildContext context) => Drawer(width: 250, child: SafeArea(child: ListView(padding: EdgeInsets.zero, children: [
     ClipRRect(borderRadius: const BorderRadius.vertical(bottom: Radius.circular(25)), child: SizedBox(height: 178, child: Stack(fit: StackFit.expand, children: [
       Image.network('https://www.inbiz.intesasanpaolo.com/content/dam/inbiz/immagini/homepage/emozionali/temporanei/hero-banner_inbiz_awards7.jpg', fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(color: const Color(0xff10152f))),
       Container(decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x22000000), Color(0xdd080b20)]))),
