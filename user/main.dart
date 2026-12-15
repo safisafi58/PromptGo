@@ -1211,6 +1211,13 @@ class _PromptLibraryState extends State<PromptLibrary> {
 
   Widget _buildCategoryCircle(BuildContext context, String name, String imageUrl, bool selected, VoidCallback onTap) {
     final color = Theme.of(context).colorScheme.primary;
+    final specialColors = name == 'All'
+        ? const [Color(0xFF2878F0), Color(0xFF35B6F6)]
+        : name == 'New'
+            ? const [Color(0xFF00A878), Color(0xFF55D68B)]
+            : name == 'Trending'
+                ? const [Color(0xFFFF7A18), Color(0xFFFF3D68)]
+                : null;
     final icon = name == 'All' ? Icons.grid_view_rounded : name == 'New' ? Icons.fiber_new_rounded : name == 'Trending' ? Icons.local_fire_department_rounded : Icons.auto_awesome_rounded;
     return TweenAnimationBuilder<double>(
       key: ValueKey('category-$name'),
@@ -1234,16 +1241,18 @@ class _PromptLibraryState extends State<PromptLibrary> {
           width: 94,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
-            gradient: selected ? LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [color, Theme.of(context).colorScheme.tertiary]) : null,
-            color: selected ? null : Theme.of(context).colorScheme.surfaceContainerHighest,
+            gradient: specialColors != null
+                ? LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: specialColors)
+                : selected ? LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [color, Theme.of(context).colorScheme.tertiary]) : null,
+            color: selected || specialColors != null ? null : Theme.of(context).colorScheme.surfaceContainerHighest,
             border: Border.all(color: selected ? Colors.transparent : Theme.of(context).colorScheme.outline.withValues(alpha: .14)),
           ),
           child: Stack(fit: StackFit.expand, children: [
             if (imageUrl.startsWith('http')) ClipRRect(borderRadius: BorderRadius.circular(16), child: Image.network(imageUrl, fit: BoxFit.cover)),
             if (imageUrl.startsWith('http')) DecoratedBox(decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), color: Colors.black.withValues(alpha: selected ? .25 : .48))),
             Padding(padding: const EdgeInsets.all(9), child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-              Icon(icon, size: 20, color: imageUrl.startsWith('http') || selected ? Colors.white : color),
-              Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: imageUrl.startsWith('http') || selected ? Colors.white : Theme.of(context).colorScheme.onSurface, fontSize: 11, fontWeight: FontWeight.w900)),
+              Icon(icon, size: 20, color: imageUrl.startsWith('http') || selected || specialColors != null ? Colors.white : color),
+              Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: imageUrl.startsWith('http') || selected || specialColors != null ? Colors.white : Theme.of(context).colorScheme.onSurface, fontSize: 11, fontWeight: FontWeight.w900)),
             ])),
           ]),
         ),
