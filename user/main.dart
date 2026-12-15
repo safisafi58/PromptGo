@@ -13,7 +13,6 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:gal/gal.dart';
 import 'package:http/http.dart' as http;
-import 'package:simple_icons/simple_icons.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:share_plus/share_plus.dart';
@@ -1272,9 +1271,9 @@ class _PromptDetailPageState extends State<PromptDetailPage> {
       Row(children: [
         Expanded(flex: 5, child: SizedBox(height: 52, child: FilledButton.icon(onPressed: _typingComplete && fullText.isNotEmpty ? () async { final earned = await PromptGoAds.instance.showRewarded(); if (!earned) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Test ad is not available right now. Check your internet connection and try again.'))); return; } await Clipboard.setData(ClipboardData(text: fullText)); await _recordPromptCopy((widget.prompt['id'] ?? '').toString(), (widget.prompt['title'] ?? 'Untitled').toString()); if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Prompt copied successfully'))); } : null, icon: const Icon(Icons.copy_rounded, size: 18), label: const Text('Copy')))),
         const SizedBox(width: 7),
-        Expanded(flex: 4, child: SizedBox(height: 52, child: OutlinedButton.icon(onPressed: _typingComplete && fullText.isNotEmpty ? () => _useAiApp('https://gemini.google.com/app') : null, icon: const Icon(SimpleIcons.googleGemini, size: 19, color: Color(0xFF8E75B2)), label: const Text('Gemini', style: TextStyle(fontSize: 11))))),
+        Expanded(flex: 4, child: SizedBox(height: 52, child: OutlinedButton.icon(onPressed: _typingComplete && fullText.isNotEmpty ? () => _useAiApp('https://gemini.google.com/app') : null, icon: const Icon(SimpleIcons.googlegemini, size: 19, color: Color(0xFF8E75B2)), label: const Text('Gemini', style: TextStyle(fontSize: 11))))),
         const SizedBox(width: 7),
-        Expanded(flex: 4, child: SizedBox(height: 52, child: OutlinedButton.icon(onPressed: _typingComplete && fullText.isNotEmpty ? () => _useAiApp('https://chatgpt.com/') : null, icon: const Icon(SimpleIcons.openai, size: 19, color: Color(0xFF10A37F)), label: const Text('ChatGPT', style: TextStyle(fontSize: 11))))),
+        Expanded(flex: 4, child: SizedBox(height: 52, child: OutlinedButton.icon(onPressed: _typingComplete && fullText.isNotEmpty ? () => _useAiApp('https://chatgpt.com/') : null, icon: const Icon(Icons.smart_toy_outlined, size: 19, color: Color(0xFF10A37F)), label: const Text('ChatGPT', style: TextStyle(fontSize: 11))))),
       ]),
     ]));
   }
