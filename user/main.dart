@@ -697,6 +697,7 @@ class _PromptLibraryState extends State<PromptLibrary> {
   String selectedCategory = 'All';
   bool showFavoritesOnly = false;
   int _itemsToShow = 10;
+  int _selectedNavIndex = 0;
 
   @override
   void initState() {
@@ -759,9 +760,28 @@ class _PromptLibraryState extends State<PromptLibrary> {
     }, child: Scaffold(
       drawer: _buildDrawer(context),
       appBar: AppBar(
-        title: Row(children: [promptGoLogo(context, size: 32), const SizedBox(width: 9), const Text('PromptGo', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .2))]),
-        actions: [
-          IconButton(tooltip: 'Favorites', onPressed: () => setState(() => showFavoritesOnly = !showFavoritesOnly), icon: Icon(showFavoritesOnly ? Icons.favorite : Icons.favorite_border)),
+        toolbarHeight: 66,
+        titleSpacing: 18,
+        title: Row(children: [
+          Container(padding: const EdgeInsets.all(7), decoration: BoxDecoration(gradient: LinearGradient(colors: [Theme.of(context).colorScheme.primary, Theme.of(context).colorScheme.tertiary]), borderRadius: BorderRadius.circular(13)), child: promptGoLogo(context, size: 28)),
+          const SizedBox(width: 11),
+          Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [const Text('PromptGo', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 19, letterSpacing: -.4)), Text('AI PROMPT STUDIO', style: TextStyle(fontSize: 8, letterSpacing: 1.5, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.tertiary))]),
+        ]),
+        actions: [IconButton(tooltip: 'Notifications', onPressed: () {}, icon: const Icon(Icons.notifications_none_rounded)), const SizedBox(width: 5)],
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _selectedNavIndex,
+        height: 68,
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+        onDestinationSelected: (index) {
+          if (index == 3) { Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsPage())); return; }
+          setState(() { _selectedNavIndex = index; showFavoritesOnly = index == 2; if (index == 0) selectedCategory = 'All'; if (index == 1) selectedCategory = 'All'; });
+        },
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'Home'),
+          NavigationDestination(icon: Icon(Icons.explore_outlined), selectedIcon: Icon(Icons.explore_rounded), label: 'Explore'),
+          NavigationDestination(icon: Icon(Icons.favorite_border_rounded), selectedIcon: Icon(Icons.favorite_rounded), label: 'Saved'),
+          NavigationDestination(icon: Icon(Icons.tune_rounded), selectedIcon: Icon(Icons.tune_rounded), label: 'Settings'),
         ],
       ),
       body: StreamBuilder<DatabaseEvent>(
@@ -805,6 +825,7 @@ class _PromptLibraryState extends State<PromptLibrary> {
 
           final shownCount = visible.length < _itemsToShow ? visible.length : _itemsToShow;
           return SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            _buildWelcomeHero(context),
             _buildLatestPostsSlider(context),
             Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 16), child: TextField(
               controller: searchController,
@@ -818,6 +839,7 @@ class _PromptLibraryState extends State<PromptLibrary> {
                 enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: BorderSide(color: Theme.of(context).colorScheme.primary.withValues(alpha: .18))),
               ),
             )),
+            Padding(padding: const EdgeInsets.fromLTRB(18, 8, 18, 8), child: Row(children: [const Expanded(child: Text('Explore categories', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900))), Text('VIEW ALL', style: TextStyle(fontSize: 9, letterSpacing: 1, fontWeight: FontWeight.w900, color: Theme.of(context).colorScheme.tertiary))])),
             StreamBuilder<DatabaseEvent>(
               stream: FirebaseDatabase.instance.ref('categories').onValue,
               builder: (context, categorySnapshot) {
@@ -833,11 +855,13 @@ class _PromptLibraryState extends State<PromptLibrary> {
                   }
                 }
                 final active = prompts.map((p) => (p['category'] ?? '').toString().trim()).where((v) => v.isNotEmpty).toSet().toList()..sort();
-                return SizedBox(height: 124, child: ListView(
+                return SizedBox(height: 112, child: ListView(
                   scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                   children: [
                     _buildCategoryCircle(context, 'All', '', selectedCategory == 'All', () => setState(() => selectedCategory = 'All')),
+                    _buildCategoryCircle(context, 'New', '', selectedCategory == 'New', () => setState(() => selectedCategory = 'New')),
+                    _buildCategoryCircle(context, 'Trending', '', selectedCategory == 'Trending', () => setState(() => selectedCategory = 'Trending')),
                     for (final category in active)
                       _buildCategoryCircle(context, category, images[category] ?? '', selectedCategory == category, () async {
                         await PromptGoAds.instance.onUserClick();
@@ -886,24 +910,59 @@ class _PromptLibraryState extends State<PromptLibrary> {
 
   Widget _buildCategoryCircle(BuildContext context, String name, String imageUrl, bool selected, VoidCallback onTap) {
     final color = Theme.of(context).colorScheme.primary;
-    return SizedBox(width: 82, child: InkWell(
-      borderRadius: BorderRadius.circular(18), onTap: onTap,
-      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-        Container(
-          padding: const EdgeInsets.all(3),
-          decoration: BoxDecoration(shape: BoxShape.circle, gradient: selected ? LinearGradient(colors: [color, Theme.of(context).colorScheme.tertiary]) : null, border: Border.all(color: selected ? color : Theme.of(context).colorScheme.outline.withValues(alpha: .16), width: selected ? 2.5 : 1)),
-          child: CircleAvatar(
-            radius: 31,
-            backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
-            backgroundImage: imageUrl.startsWith('http') ? NetworkImage(imageUrl) : null,
-            child: imageUrl.startsWith('http') ? null : Icon(name == 'All' ? Icons.apps_rounded : Icons.category_rounded, size: 27, color: color),
+    final icon = name == 'All' ? Icons.grid_view_rounded : name == 'New' ? Icons.fiber_new_rounded : name == 'Trending' ? Icons.local_fire_department_rounded : Icons.auto_awesome_rounded;
+    return Padding(
+      padding: const EdgeInsets.only(right: 9),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          width: 104,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            gradient: selected ? LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [color, Theme.of(context).colorScheme.tertiary]) : null,
+            color: selected ? null : Theme.of(context).colorScheme.surfaceContainerHighest,
+            border: Border.all(color: selected ? Colors.transparent : Theme.of(context).colorScheme.outline.withValues(alpha: .14)),
           ),
+          child: Stack(fit: StackFit.expand, children: [
+            if (imageUrl.startsWith('http')) ClipRRect(borderRadius: BorderRadius.circular(18), child: Image.network(imageUrl, fit: BoxFit.cover)),
+            if (imageUrl.startsWith('http')) DecoratedBox(decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), color: Colors.black.withValues(alpha: selected ? .25 : .48))),
+            Padding(padding: const EdgeInsets.all(11), child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              Icon(icon, size: 22, color: imageUrl.startsWith('http') || selected ? Colors.white : color),
+              Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: imageUrl.startsWith('http') || selected ? Colors.white : Theme.of(context).colorScheme.onSurface, fontSize: 12, fontWeight: FontWeight.w900)),
+            ])),
+          ]),
         ),
-        const SizedBox(height: 5),
-        Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 11, fontWeight: selected ? FontWeight.w900 : FontWeight.w600, color: selected ? color : Theme.of(context).colorScheme.onSurface)),
-      ]),
-    ));
+      ),
+    );
+  }
+
+  Widget _buildWelcomeHero(BuildContext context) {
+    final colors = [Theme.of(context).colorScheme.primary, const Color(0xff5141a8), const Color(0xff087f9d)];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(19, 20, 16, 18),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: colors),
+          borderRadius: BorderRadius.circular(25),
+          boxShadow: [BoxShadow(color: colors.first.withValues(alpha: .28), blurRadius: 22, offset: const Offset(0, 10))],
+        ),
+        child: Stack(children: [
+          Positioned(right: -10, top: -20, child: Icon(Icons.auto_awesome_rounded, size: 112, color: Colors.white.withValues(alpha: .10))),
+          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5), decoration: BoxDecoration(color: Colors.white.withValues(alpha: .16), borderRadius: BorderRadius.circular(30)), child: const Text('YOUR CREATIVE AI TOOLKIT', style: TextStyle(color: Colors.white, fontSize: 8, letterSpacing: 1.3, fontWeight: FontWeight.w900))),
+            const SizedBox(height: 13),
+            const Text('Turn ideas into\nsomething amazing.', style: TextStyle(color: Colors.white, fontSize: 23, height: 1.12, fontWeight: FontWeight.w900, letterSpacing: -.5)),
+            const SizedBox(height: 8),
+            const Text('Discover prompts. Create without limits.', style: TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 15),
+            Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)), child: const Row(mainAxisSize: MainAxisSize.min, children: [Text('Explore prompts', style: TextStyle(color: Color(0xff29204e), fontSize: 10, fontWeight: FontWeight.w900)), SizedBox(width: 7), Icon(Icons.arrow_forward_rounded, size: 14, color: Color(0xff29204e))])),
+          ]),
+        ]),
+      ),
+    );
   }
 
   Widget _buildAdvertisementSection(BuildContext context) {
@@ -952,7 +1011,7 @@ class _PromptLibraryState extends State<PromptLibrary> {
     final posts = _latestSliderPosts;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Padding(padding: const EdgeInsets.fromLTRB(18, 12, 18, 10), child: Row(children: [
-        const Expanded(child: Text('Fresh inspiration', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, letterSpacing: -.3))),
+        const Expanded(child: Text('Featured inspiration', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, letterSpacing: -.3))),
         Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5), decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withValues(alpha: .14), borderRadius: BorderRadius.circular(30)), child: Text('LATEST 10', style: TextStyle(fontSize: 9, letterSpacing: .8, fontWeight: FontWeight.w900, color: Theme.of(context).colorScheme.primary))),
       ])),
       SizedBox(height: 205, child: posts.isEmpty
@@ -1158,14 +1217,21 @@ class _PromptDetailPageState extends State<PromptDetailPage> {
   Widget build(BuildContext context) {
     final imageUrl = (widget.prompt['imageUrl'] ?? '').toString();
     final fullText = (widget.prompt['content'] ?? '').toString();
-    return Scaffold(appBar: AppBar(title: const Text('Prompt details')), body: ListView(padding: const EdgeInsets.all(16), children: [
-      if (imageUrl.isNotEmpty) GestureDetector(onTap: () async { await PromptGoAds.instance.onUserClick(); if (context.mounted) Navigator.push(context, MaterialPageRoute(builder: (_) => PromptImageViewer(imageUrl: imageUrl))); }, child: ClipRRect(borderRadius: BorderRadius.circular(18), child: SizedBox(height: math.min(MediaQuery.of(context).size.height * 0.62, 420), width: double.infinity, child: _imageWithBlurBackground(imageUrl, foregroundFit: BoxFit.contain)))),
-      const SizedBox(height: 18),
-      Text((widget.prompt['category'] ?? '').toString(), style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w800)),
-      const SizedBox(height: 6), Text((widget.prompt['title'] ?? '').toString(), style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w900)),
-      const SizedBox(height: 20),
-      Container(width: double.infinity, padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(16)), child: SelectableText(_typedText, style: const TextStyle(fontSize: 16, height: 1.7))),
-      const SizedBox(height: 10),
+    return Scaffold(
+      appBar: AppBar(title: const Text('Prompt studio'), actions: [IconButton(onPressed: () => Share.share(fullText), icon: const Icon(Icons.share_outlined))]),
+      body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: [
+        if (imageUrl.isNotEmpty) GestureDetector(onTap: () async { await PromptGoAds.instance.onUserClick(); if (context.mounted) Navigator.push(context, MaterialPageRoute(builder: (_) => PromptImageViewer(imageUrl: imageUrl))); }, child: ClipRRect(borderRadius: BorderRadius.circular(24), child: SizedBox(height: math.min(MediaQuery.of(context).size.height * 0.48, 340), width: double.infinity, child: Image.network(imageUrl, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(color: Theme.of(context).colorScheme.surfaceContainerHighest, child: const Icon(Icons.broken_image_outlined, size: 45)))))),
+        const SizedBox(height: 18),
+        Container(padding: const EdgeInsets.all(17), decoration: BoxDecoration(gradient: LinearGradient(colors: [Theme.of(context).colorScheme.primary.withValues(alpha: .15), Theme.of(context).colorScheme.tertiary.withValues(alpha: .08)]), borderRadius: BorderRadius.circular(22), border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: .16))), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6), decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary, borderRadius: BorderRadius.circular(30)), child: Text((widget.prompt['category'] ?? 'AI PROMPT').toString().toUpperCase(), style: const TextStyle(color: Colors.white, fontSize: 9, letterSpacing: .8, fontWeight: FontWeight.w900))),
+          const SizedBox(height: 12), Text((widget.prompt['title'] ?? '').toString(), style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w900, height: 1.12)),
+          const SizedBox(height: 7), Text('Ready-to-use creative prompt', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
+        ])),
+        const SizedBox(height: 18),
+        Row(children: [const Expanded(child: Text('Your prompt', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900))), Icon(Icons.auto_awesome_rounded, color: Theme.of(context).colorScheme.tertiary)]),
+        const SizedBox(height: 10),
+        Container(width: double.infinity, padding: const EdgeInsets.all(18), decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(22), border: Border.all(color: Theme.of(context).colorScheme.outline.withValues(alpha: .12))), child: SelectableText(_typedText, style: const TextStyle(fontSize: 15, height: 1.75))),
+        const SizedBox(height: 10),
       if (!_typingComplete) Row(children: [const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)), const SizedBox(width: 9), Text('Preparing prompt...', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))]),
       const SizedBox(height: 18),
       SizedBox(height: 52, child: FilledButton.icon(onPressed: _typingComplete && fullText.isNotEmpty ? () async { final earned = await PromptGoAds.instance.showRewarded(); if (!earned) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Test ad is not available right now. Check your internet connection and try again.'))); return; } await Clipboard.setData(ClipboardData(text: fullText)); await _recordPromptCopy((widget.prompt['id'] ?? '').toString(), (widget.prompt['title'] ?? 'Untitled').toString()); if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Prompt copied successfully'))); } : null, icon: const Icon(Icons.copy_rounded), label: const Text('Copy prompt'))),
@@ -1353,11 +1419,13 @@ class SettingsPage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: Text(pg('Settings'))),
       body: ListView(
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
         children: [
+          Container(padding: const EdgeInsets.all(18), decoration: BoxDecoration(gradient: LinearGradient(colors: [Theme.of(context).colorScheme.primary, const Color(0xff167f9e)]), borderRadius: BorderRadius.circular(23)), child: const Row(children: [Icon(Icons.tune_rounded, color: Colors.white, size: 32), SizedBox(width: 14), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Make PromptGo yours', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)), SizedBox(height: 4), Text('Personalize your creative space', style: TextStyle(color: Colors.white70, fontSize: 11))]))])),
+          const SizedBox(height: 22),
           Text(pg('Language'), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
           const SizedBox(height: 9),
-          DropdownButtonFormField<String>(
+          Card(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6), child: DropdownButtonFormField<String>(
             initialValue: promptGoLanguage.value,
             isExpanded: true,
             decoration: InputDecoration(labelText: pg('Choose language'), border: const OutlineInputBorder()),
@@ -1368,11 +1436,11 @@ class SettingsPage extends StatelessWidget {
               final prefs = await _safePromptGoPreferences();
               if (prefs != null) await prefs.setString('promptgo_language', value);
             },
-          ),
+          ))),
           const SizedBox(height: 26),
           Text(pg('Appearance'), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
           const SizedBox(height: 9),
-          DropdownButtonFormField<ThemeMode>(
+          Card(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6), child: DropdownButtonFormField<ThemeMode>(
             initialValue: promptGoThemeMode.value,
             isExpanded: true,
             decoration: InputDecoration(labelText: pg('Choose appearance'), border: const OutlineInputBorder()),
@@ -1387,7 +1455,7 @@ class SettingsPage extends StatelessWidget {
               final prefs = await _safePromptGoPreferences();
               if (prefs != null) await prefs.setString('promptgo_theme', value.name);
             },
-          ),
+          ))),
           const SizedBox(height: 26),
           const Text('Accent color', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
           const SizedBox(height: 9),
