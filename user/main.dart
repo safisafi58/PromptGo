@@ -1277,6 +1277,49 @@ class _PromptDetailPageState extends State<PromptDetailPage> {
   }
   @override
   void dispose() { _typingTimer?.cancel(); super.dispose(); }
+  Future<void> _sharePrompt() async {
+    final title = (widget.prompt['title'] ?? 'Untitled').toString().trim();
+    final promptText = (widget.prompt['content'] ?? '').toString().trim();
+    final imageUrl = (widget.prompt['imageUrl'] ?? '').toString().trim();
+    const appLink = 'https://play.google.com/store/apps/details?id=com.promptgo.safi';
+    final shareText = 'PromptGo — AI Prompt Studio\n\n$title\n\n$promptText\n\nGet PromptGo:\n$appLink';
+
+    try {
+      if (imageUrl.startsWith('http')) {
+        final response = await http.get(Uri.parse(imageUrl)).timeout(const Duration(seconds: 25));
+        if (response.statusCode >= 200 &&
+            response.statusCode < 300 &&
+            response.bodyBytes.isNotEmpty) {
+          final uri = Uri.tryParse(imageUrl);
+          var extension = uri?.pathSegments.isNotEmpty == true
+              ? uri!.pathSegments.last.split('.').last.toLowerCase()
+              : 'jpg';
+          if (!['jpg', 'jpeg', 'png', 'webp'].contains(extension)) {
+            extension = 'jpg';
+          }
+          final file = File(
+            '${Directory.systemTemp.path}/promptgo_share_${DateTime.now().millisecondsSinceEpoch}.$extension',
+          );
+          await file.writeAsBytes(response.bodyBytes, flush: true);
+          await Share.shareXFiles(
+            [XFile(file.path)],
+            text: shareText,
+            subject: 'PromptGo • $title',
+          );
+          return;
+        }
+      }
+      await Share.share(shareText, subject: 'PromptGo • $title');
+    } catch (e) {
+      debugPrint('PromptGo prompt sharing failed: $e');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not attach the image. Sharing the prompt text instead.')),
+      );
+      await Share.share(shareText, subject: 'PromptGo • $title');
+    }
+  }
+
   Future<void> _useAiApp(String url) async {
     if (!_typingComplete || (widget.prompt['content'] ?? '').toString().isEmpty) return;
     final earned = await PromptGoAds.instance.showRewarded();
@@ -1297,7 +1340,7 @@ class _PromptDetailPageState extends State<PromptDetailPage> {
     final imageUrl = (widget.prompt['imageUrl'] ?? '').toString();
     final fullText = (widget.prompt['content'] ?? '').toString();
     return Scaffold(
-      appBar: AppBar(title: const Text('Prompt studio'), actions: [IconButton(onPressed: () => Share.share(fullText), icon: const Icon(Icons.share_outlined))]),
+      appBar: AppBar(title: const Text('Prompt studio'), actions: [IconButton(tooltip: 'Share prompt with image', onPressed: _sharePrompt, icon: const Icon(Icons.share_outlined))]),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: [
         if (imageUrl.isNotEmpty) GestureDetector(onTap: () async { await PromptGoAds.instance.onUserClick(); if (context.mounted) Navigator.push(context, MaterialPageRoute(builder: (_) => PromptImageViewer(imageUrl: imageUrl))); }, child: ClipRRect(borderRadius: BorderRadius.circular(24), child: Container(height: math.min(MediaQuery.of(context).size.height * 0.48, 340), width: double.infinity, color: Theme.of(context).colorScheme.surfaceContainerHighest, alignment: Alignment.center, child: _imageWithBlurBackground(imageUrl, foregroundFit: BoxFit.contain)))),
         const SizedBox(height: 18),
