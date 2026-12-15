@@ -17,6 +17,7 @@ dependencies:
   google_mobile_ads: ^9.2.0
   gal: ^2.3.3
   http: ^1.2.2
+  simple_icons: ^16.23.0
 dev_dependencies:
   flutter_launcher_icons: ^0.14.4
   flutter_test:
