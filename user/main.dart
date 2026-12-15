@@ -767,14 +767,9 @@ class _PromptGoOnboardingState extends State<PromptGoOnboarding> with SingleTick
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Container(
+                          SizedBox(
                             width: double.infinity,
                             height: MediaQuery.of(context).size.height * .39,
-                            decoration: BoxDecoration(
-                              color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: .42),
-                              borderRadius: BorderRadius.circular(34),
-                              border: Border.all(color: theme.colorScheme.outlineVariant.withValues(alpha: .45)),
-                            ),
                             child: Stack(
                               alignment: Alignment.center,
                               clipBehavior: Clip.hardEdge,
@@ -822,23 +817,37 @@ class _PromptGoOnboardingState extends State<PromptGoOnboarding> with SingleTick
                 )),
               ),
               const SizedBox(height: 22),
-              if (_index == slides.length - 1)
-                SizedBox(
-                  width: double.infinity,
-                  height: 56,
-                  child: FilledButton(
-                    onPressed: _finish,
-                    style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text('Continue', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-                        const SizedBox(width: 9),
-                        const Icon(Icons.arrow_forward_rounded, size: 19),
-                      ],
-                    ),
-                  ),
-                ),
+              SizedBox(
+                width: double.infinity,
+                height: 56,
+                child: _index == slides.length - 1
+                    ? TweenAnimationBuilder<double>(
+                        key: const ValueKey('onboarding_continue_entrance'),
+                        tween: Tween<double>(begin: 0, end: 1),
+                        duration: const Duration(milliseconds: 750),
+                        curve: Curves.easeOutBack,
+                        builder: (context, value, child) => Opacity(
+                          opacity: value.clamp(0.0, 1.0),
+                          child: Transform.translate(
+                            offset: Offset(0, 22 * (1 - value)),
+                            child: Transform.scale(scale: .88 + (.12 * value), child: child),
+                          ),
+                        ),
+                        child: FilledButton(
+                          onPressed: _finish,
+                          style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const Text('Continue', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                              const SizedBox(width: 9),
+                              const Icon(Icons.arrow_forward_rounded, size: 19),
+                            ],
+                          ),
+                        ),
+                      )
+                    : const SizedBox.shrink(),
+              ),
             ],
           ),
         ),
