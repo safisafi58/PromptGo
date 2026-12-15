@@ -516,6 +516,7 @@ class _AdminHomeState extends State<AdminHome> {
         if (isOwner) ListTile(leading: const Icon(Icons.admin_panel_settings_outlined), title: const Text('Manage Admins'), subtitle: const Text('Only the primary admin can add or remove admins'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminAccountsPage())); }),
         ListTile(leading: const Icon(Icons.analytics_outlined), title: const Text('Usage analytics'), subtitle: const Text('Daily active users and prompt copy counts'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const UsageAnalyticsPage())); }),
         ListTile(leading: const Icon(Icons.category_outlined), title: const Text('Manage categories'), subtitle: const Text('Create categories and choose their round images'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminCategoriesPage())); }),
+        if (isOwner) ListTile(leading: const Icon(Icons.photo_library_outlined), title: const Text('Uploaded Images'), subtitle: const Text('View and delete images stored in Supabase'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminUploadedImagesPage())); }),
         ListTile(leading: const Icon(Icons.short_text_rounded), title: const Text('Short Prompts'), subtitle: const Text('Manage short title-and-prompt cards'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => AdminShortPromptsPage(isOwner: isOwner))); }),
         if (isOwner) ListTile(leading: const Icon(Icons.campaign_outlined), title: const Text('Advertisements'), subtitle: const Text('Create, schedule, edit or remove ads'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminAdsPage())); }),
         if (isOwner) ListTile(leading: const Icon(Icons.manage_accounts_outlined), title: const Text('App information & creator'), subtitle: const Text('Edit creator details and contacts'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminManagementPage())); }),
@@ -1345,6 +1346,169 @@ Future<void> deletePrompt(BuildContext context, DatabaseReference ref, String id
 }
 
 
+
+
+class AdminUploadedImagesPage extends StatefulWidget {
+  const AdminUploadedImagesPage({super.key});
+  @override
+  State<AdminUploadedImagesPage> createState() => _AdminUploadedImagesPageState();
+}
+
+class _AdminUploadedImagesPageState extends State<AdminUploadedImagesPage> {
+  static const _bucketName = 'promptgo-media';
+  static const _extensions = ['.jpg', '.jpeg', '.png', '.webp', '.gif'];
+  bool _loading = true;
+  String? _error;
+  List<String> _paths = [];
+  final _search = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _loadImages();
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadImages() async {
+    if (mounted) setState(() { _loading = true; _error = null; });
+    try {
+      final storage = Supabase.instance.client.storage.from(_bucketName);
+      final found = <String>[];
+      final visited = <String>{};
+      Future<void> scan(String folder) async {
+        if (!visited.add(folder)) return;
+        final files = await storage.list(path: folder);
+        for (final file in files) {
+          final path = folder.isEmpty ? file.name : '$folder/${file.name}';
+          if (file.id == null) {
+            await scan(path);
+          } else if (_extensions.any((ext) => file.name.toLowerCase().endsWith(ext))) {
+            found.add(path);
+          }
+        }
+      }
+      await scan('');
+      found.sort((a, b) => b.compareTo(a));
+      if (!mounted) return;
+      setState(() { _paths = found; _loading = false; });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() { _error = e.toString(); _loading = false; });
+    }
+  }
+
+  Future<void> _deleteImage(String path) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete this image?'),
+        content: Text('This permanently deletes the file from Supabase Storage:\n\n$path\n\nAny post or profile still using this image URL may show a broken image.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton.icon(onPressed: () => Navigator.pop(ctx, true), icon: const Icon(Icons.delete_outline), label: const Text('Delete')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await Supabase.instance.client.storage.from(_bucketName).remove([path]);
+      if (!mounted) return;
+      setState(() => _paths.remove(path));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Image deleted from Supabase Storage.')));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not delete image: $e')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final query = _search.text.trim().toLowerCase();
+    final visible = _paths.where((path) => path.toLowerCase().contains(query)).toList();
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Uploaded Images'),
+        actions: [IconButton(tooltip: 'Refresh', onPressed: _loading ? null : _loadImages, icon: const Icon(Icons.refresh))],
+      ),
+      body: Column(children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          child: TextField(
+            controller: _search,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              hintText: 'Search uploaded images...',
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: _search.text.isEmpty ? null : IconButton(onPressed: () { _search.clear(); setState(() {}); }, icon: const Icon(Icons.close)),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+          child: Row(children: [
+            Text('${visible.length} images', style: const TextStyle(fontWeight: FontWeight.w800)),
+            const Spacer(),
+            const Text('Supabase Storage', style: TextStyle(fontSize: 12, color: Colors.grey)),
+          ]),
+        ),
+        Expanded(
+          child: _loading
+              ? const Center(child: CircularProgressIndicator())
+              : _error != null
+                  ? Center(child: Padding(padding: const EdgeInsets.all(20), child: Text('Could not load images:\n$_error', textAlign: TextAlign.center)))
+                  : visible.isEmpty
+                      ? Center(child: Text(_paths.isEmpty ? 'No uploaded images found.' : 'No images match your search.'))
+                      : RefreshIndicator(
+                          onRefresh: _loadImages,
+                          child: GridView.builder(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            padding: const EdgeInsets.all(12),
+                            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: .82),
+                            itemCount: visible.length,
+                            itemBuilder: (context, index) {
+                              final path = visible[index];
+                              final url = Supabase.instance.client.storage.from(_bucketName).getPublicUrl(path);
+                              return Card(
+                                clipBehavior: Clip.antiAlias,
+                                elevation: 2,
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                                  Expanded(
+                                    child: Image.network(url, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: Colors.black12, child: Center(child: Icon(Icons.broken_image_outlined, size: 36)))),
+                                  ),
+                                  Padding(
+                                    padding: const EdgeInsets.fromLTRB(9, 8, 5, 6),
+                                    child: Row(children: [
+                                      Expanded(child: Text(path.split('/').last, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
+                                      IconButton(
+                                        tooltip: 'Delete image',
+                                        visualDensity: VisualDensity.compact,
+                                        color: Colors.red,
+                                        onPressed: () => _deleteImage(path),
+                                        icon: const Icon(Icons.delete_outline_rounded),
+                                      ),
+                                    ]),
+                                  ),
+                                  Padding(
+                                    padding: const EdgeInsets.fromLTRB(9, 0, 9, 9),
+                                    child: Text(path.contains('/') ? path.substring(0, path.lastIndexOf('/')) : 'Root', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: Colors.grey)),
+                                  ),
+                                ]),
+                              );
+                            },
+                          ),
+                        ),
+        ),
+      ]),
+    );
+  }
+}
 
 class AdminShortPromptsPage extends StatelessWidget {
  final bool isOwner;
