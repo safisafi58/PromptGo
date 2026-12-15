@@ -865,7 +865,7 @@ class _PromptLibraryState extends State<PromptLibrary> {
                   }
                 }
                 final active = prompts.map((p) => (p['category'] ?? '').toString().trim()).where((v) => v.isNotEmpty).toSet().toList()..sort();
-                return SizedBox(height: 112, child: ListView(
+                return SizedBox(height: 102, child: ListView(
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                   children: [
@@ -960,23 +960,23 @@ class _PromptLibraryState extends State<PromptLibrary> {
     return Padding(
       padding: const EdgeInsets.only(right: 9),
       child: InkWell(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(16),
         onTap: onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 220),
-          width: 104,
+          width: 94,
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(16),
             gradient: selected ? LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [color, Theme.of(context).colorScheme.tertiary]) : null,
             color: selected ? null : Theme.of(context).colorScheme.surfaceContainerHighest,
             border: Border.all(color: selected ? Colors.transparent : Theme.of(context).colorScheme.outline.withValues(alpha: .14)),
           ),
           child: Stack(fit: StackFit.expand, children: [
-            if (imageUrl.startsWith('http')) ClipRRect(borderRadius: BorderRadius.circular(18), child: Image.network(imageUrl, fit: BoxFit.cover)),
-            if (imageUrl.startsWith('http')) DecoratedBox(decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), color: Colors.black.withValues(alpha: selected ? .25 : .48))),
-            Padding(padding: const EdgeInsets.all(11), child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-              Icon(icon, size: 22, color: imageUrl.startsWith('http') || selected ? Colors.white : color),
-              Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: imageUrl.startsWith('http') || selected ? Colors.white : Theme.of(context).colorScheme.onSurface, fontSize: 12, fontWeight: FontWeight.w900)),
+            if (imageUrl.startsWith('http')) ClipRRect(borderRadius: BorderRadius.circular(16), child: Image.network(imageUrl, fit: BoxFit.cover)),
+            if (imageUrl.startsWith('http')) DecoratedBox(decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), color: Colors.black.withValues(alpha: selected ? .25 : .48))),
+            Padding(padding: const EdgeInsets.all(9), child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              Icon(icon, size: 20, color: imageUrl.startsWith('http') || selected ? Colors.white : color),
+              Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: imageUrl.startsWith('http') || selected ? Colors.white : Theme.of(context).colorScheme.onSurface, fontSize: 11, fontWeight: FontWeight.w900)),
             ])),
           ]),
         ),
