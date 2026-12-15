@@ -1245,9 +1245,29 @@ class _PromptLibraryState extends State<PromptLibrary> {
                 ? LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: specialColors)
                 : selected ? LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [color, Theme.of(context).colorScheme.tertiary]) : null,
             color: selected || specialColors != null ? null : Theme.of(context).colorScheme.surfaceContainerHighest,
-            border: Border.all(color: selected ? Colors.transparent : Theme.of(context).colorScheme.outline.withValues(alpha: .14)),
+            border: Border.all(
+              color: specialColors != null
+                  ? specialColors.first.withValues(alpha: .75)
+                  : selected ? Colors.transparent : Theme.of(context).colorScheme.outline.withValues(alpha: .14),
+              width: specialColors != null ? 1.3 : 1,
+            ),
+            boxShadow: specialColors != null
+                ? [BoxShadow(color: specialColors.last.withValues(alpha: .30), blurRadius: 13, spreadRadius: 1, offset: const Offset(0, 5))]
+                : [],
           ),
           child: Stack(fit: StackFit.expand, children: [
+            if (specialColors != null)
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Colors.white.withValues(alpha: .20), Colors.transparent, Colors.black.withValues(alpha: .08)],
+                    stops: const [0, .48, 1],
+                  ),
+                ),
+              ),
             if (imageUrl.startsWith('http')) ClipRRect(borderRadius: BorderRadius.circular(16), child: Image.network(imageUrl, fit: BoxFit.cover)),
             if (imageUrl.startsWith('http')) DecoratedBox(decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), color: Colors.black.withValues(alpha: selected ? .25 : .48))),
             Padding(padding: const EdgeInsets.all(9), child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
