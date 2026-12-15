@@ -1211,13 +1211,9 @@ class _PromptLibraryState extends State<PromptLibrary> {
 
   Widget _buildCategoryCircle(BuildContext context, String name, String imageUrl, bool selected, VoidCallback onTap) {
     final color = Theme.of(context).colorScheme.primary;
-    final specialColors = name == 'All'
-        ? const [Color(0xFF2878F0), Color(0xFF35B6F6)]
-        : name == 'New'
-            ? const [Color(0xFF00A878), Color(0xFF55D68B)]
-            : name == 'Trending'
-                ? const [Color(0xFFFF7A18), Color(0xFFFF3D68)]
-                : null;
+    final specialColors = (name == 'All' || name == 'New' || name == 'Trending')
+        ? const [Color(0xFF9ADCF5), Color(0xFF6D238F)]
+        : null;
     final icon = name == 'All' ? Icons.grid_view_rounded : name == 'New' ? Icons.fiber_new_rounded : name == 'Trending' ? Icons.local_fire_department_rounded : Icons.auto_awesome_rounded;
     return TweenAnimationBuilder<double>(
       key: ValueKey('category-$name'),
