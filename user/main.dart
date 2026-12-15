@@ -917,7 +917,7 @@ class _PromptLibraryState extends State<PromptLibrary> {
                           ])),
                         ]),
                       ),
-                    );; 
+                    ); 
                   },
                 ),
             if (visible.length > _itemsToShow) Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 28), child: FilledButton.icon(onPressed: () async { await PromptGoAds.instance.onUserClick(); if (mounted) setState(() => _itemsToShow += 10); }, icon: const Icon(Icons.expand_more_rounded), label: const Text('Load 10 more prompts'))),
@@ -978,7 +978,7 @@ class _PromptLibraryState extends State<PromptLibrary> {
             const SizedBox(height: 8),
             const Text('Discover prompts. Create without limits.', style: TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w600)),
             const SizedBox(height: 15),
-            Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)), child: const Row(mainAxisSize: MainAxisSize.min, children: [Text('Explore prompts', style: TextStyle(color: Color(0xff29204e), fontSize: 10, fontWeight: FontWeight.w900)), SizedBox(width: 7), Icon(Icons.arrow_forward_rounded, size: 14, color: Color(0xff29204e))])),
+            InkWell(onTap: () { setState(() { selectedCategory = 'All'; showFavoritesOnly = false; _selectedNavIndex = 1; }); }, borderRadius: BorderRadius.circular(12), child: Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)), child: const Row(mainAxisSize: MainAxisSize.min, children: [Text('Explore prompts', style: TextStyle(color: Color(0xff29204e), fontSize: 10, fontWeight: FontWeight.w900)), SizedBox(width: 7), Icon(Icons.arrow_forward_rounded, size: 14, color: Color(0xff29204e))]))),
           ]),
         ]),
       ),
@@ -1072,7 +1072,7 @@ class _PromptLibraryState extends State<PromptLibrary> {
   }
 
   Widget _buildDrawer(BuildContext context) => Drawer(child: SafeArea(child: ListView(padding: EdgeInsets.zero, children: [
-    UserAccountsDrawerHeader(margin: EdgeInsets.zero, decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary, image: const DecorationImage(image: AssetImage('assets/caver.JPG'), fit: BoxFit.cover, colorFilter: ColorFilter.mode(Colors.black38, BlendMode.darken))), accountName: const Text('PromptGo', style: TextStyle(fontWeight: FontWeight.w900)), accountEmail: const Text('AI Prompt Library'), currentAccountPicture: Padding(padding: const EdgeInsets.all(5), child: promptGoLogo(context, size: 52))),
+    Container(height: 178, padding: const EdgeInsets.fromLTRB(20, 18, 20, 18), decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Theme.of(context).colorScheme.primary, const Color(0xff087f9d)]), borderRadius: const BorderRadius.vertical(bottom: Radius.circular(25))), child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.end, children: [Container(padding: const EdgeInsets.all(9), decoration: BoxDecoration(color: Colors.white.withValues(alpha: .18), borderRadius: BorderRadius.circular(16)), child: promptGoLogo(context, size: 42)), const SizedBox(height: 12), const Text('PromptGo', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900)), const Text('Your AI prompt studio', style: TextStyle(color: Colors.white70, fontSize: 11))])),
     ListTile(leading: const Icon(Icons.short_text_rounded), title: const Text('Short Prompts'), subtitle: const Text('Quick prompts with one-tap copy'), onTap: () async { await PromptGoAds.instance.onUserClick(); if (!context.mounted) return; Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const ShortPromptsPage())); }),
     ListTile(leading: const Icon(Icons.settings_outlined), title: Text(pg('Settings')), subtitle: Text(pg('Theme and app preferences')), onTap: () async { await PromptGoAds.instance.onUserClick(); if (!context.mounted) return; Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsPage())); }),
     ListTile(leading: const Icon(Icons.palette_outlined), title: Text(pg('Appearance')), subtitle: Text(pg('Light') + ' • ' + pg('Dark') + ' • ' + pg('Automatic')), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsPage())); }),
