@@ -1216,6 +1216,21 @@ class _PromptDetailPageState extends State<PromptDetailPage> {
   }
   @override
   void dispose() { _typingTimer?.cancel(); super.dispose(); }
+  Future<void> _useAiApp(String url) async {
+    if (!_typingComplete || (widget.prompt['content'] ?? '').toString().isEmpty) return;
+    final earned = await PromptGoAds.instance.showRewarded();
+    if (!earned) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Test ad is not available right now. Check your internet connection and try again.')));
+      return;
+    }
+    final fullText = (widget.prompt['content'] ?? '').toString();
+    await Clipboard.setData(ClipboardData(text: fullText));
+    await _recordPromptCopy((widget.prompt['id'] ?? '').toString(), (widget.prompt['title'] ?? 'Untitled').toString());
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Prompt copied. Paste it into the AI app.')));
+    await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+  }
+
   @override
   Widget build(BuildContext context) {
     final imageUrl = (widget.prompt['imageUrl'] ?? '').toString();
@@ -1237,7 +1252,13 @@ class _PromptDetailPageState extends State<PromptDetailPage> {
         const SizedBox(height: 10),
       if (!_typingComplete) Row(children: [const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)), const SizedBox(width: 9), Text('Preparing prompt...', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))]),
       const SizedBox(height: 18),
-      SizedBox(height: 52, child: FilledButton.icon(onPressed: _typingComplete && fullText.isNotEmpty ? () async { final earned = await PromptGoAds.instance.showRewarded(); if (!earned) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Test ad is not available right now. Check your internet connection and try again.'))); return; } await Clipboard.setData(ClipboardData(text: fullText)); await _recordPromptCopy((widget.prompt['id'] ?? '').toString(), (widget.prompt['title'] ?? 'Untitled').toString()); if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Prompt copied successfully'))); } : null, icon: const Icon(Icons.copy_rounded), label: const Text('Copy prompt'))),
+      Row(children: [
+        Expanded(flex: 5, child: SizedBox(height: 52, child: FilledButton.icon(onPressed: _typingComplete && fullText.isNotEmpty ? () async { final earned = await PromptGoAds.instance.showRewarded(); if (!earned) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Test ad is not available right now. Check your internet connection and try again.'))); return; } await Clipboard.setData(ClipboardData(text: fullText)); await _recordPromptCopy((widget.prompt['id'] ?? '').toString(), (widget.prompt['title'] ?? 'Untitled').toString()); if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Prompt copied successfully'))); } : null, icon: const Icon(Icons.copy_rounded, size: 18), label: const Text('Copy')))),
+        const SizedBox(width: 7),
+        Expanded(flex: 4, child: SizedBox(height: 52, child: OutlinedButton.icon(onPressed: _typingComplete && fullText.isNotEmpty ? () => _useAiApp('https://gemini.google.com/app') : null, icon: const Icon(Icons.auto_awesome, size: 16), label: const Text('Gemini', style: TextStyle(fontSize: 11))))),
+        const SizedBox(width: 7),
+        Expanded(flex: 4, child: SizedBox(height: 52, child: OutlinedButton.icon(onPressed: _typingComplete && fullText.isNotEmpty ? () => _useAiApp('https://chatgpt.com/') : null, icon: const Icon(Icons.smart_toy_outlined, size: 16), label: const Text('ChatGPT', style: TextStyle(fontSize: 11))))),
+      ]),
     ]));
   }
 }
