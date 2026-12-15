@@ -761,11 +761,7 @@ class _PromptLibraryState extends State<PromptLibrary> {
       appBar: AppBar(
         toolbarHeight: 66,
         titleSpacing: 18,
-        title: Row(children: [
-          Container(padding: const EdgeInsets.all(7), decoration: BoxDecoration(gradient: LinearGradient(colors: [Theme.of(context).colorScheme.primary, Theme.of(context).colorScheme.tertiary]), borderRadius: BorderRadius.circular(13)), child: promptGoLogo(context, size: 28)),
-          const SizedBox(width: 11),
-          Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [const Text('PromptGo', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 19, letterSpacing: -.4)), Text('AI PROMPT STUDIO', style: TextStyle(fontSize: 8, letterSpacing: 1.5, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.tertiary))]),
-        ]),
+        title: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [const Text('PromptGo', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 19, letterSpacing: -.4)), Text('AI PROMPT STUDIO', style: TextStyle(fontSize: 8, letterSpacing: 1.5, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.tertiary))]),
         actions: [IconButton(tooltip: 'Saved prompts', onPressed: () => setState(() { showFavoritesOnly = !showFavoritesOnly; }), icon: Icon(showFavoritesOnly ? Icons.favorite_rounded : Icons.favorite_border_rounded)), const SizedBox(width: 5)],
       ),
       body: StreamBuilder<DatabaseEvent>(
