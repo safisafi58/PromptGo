@@ -697,7 +697,6 @@ class _PromptLibraryState extends State<PromptLibrary> {
   String selectedCategory = 'All';
   bool showFavoritesOnly = false;
   int _itemsToShow = 10;
-  int _selectedNavIndex = 0;
 
   @override
   void initState() {
@@ -767,22 +766,7 @@ class _PromptLibraryState extends State<PromptLibrary> {
           const SizedBox(width: 11),
           Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [const Text('PromptGo', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 19, letterSpacing: -.4)), Text('AI PROMPT STUDIO', style: TextStyle(fontSize: 8, letterSpacing: 1.5, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.tertiary))]),
         ]),
-        actions: [IconButton(tooltip: 'Saved prompts', onPressed: () => setState(() { showFavoritesOnly = !showFavoritesOnly; _selectedNavIndex = showFavoritesOnly ? 2 : 0; }), icon: Icon(showFavoritesOnly ? Icons.favorite_rounded : Icons.favorite_border_rounded)), const SizedBox(width: 5)],
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedNavIndex,
-        height: 68,
-        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-        onDestinationSelected: (index) {
-          if (index == 3) { Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsPage())); return; }
-          setState(() { _selectedNavIndex = index; showFavoritesOnly = index == 2; if (index == 0) selectedCategory = 'All'; if (index == 1) selectedCategory = 'All'; });
-        },
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'Home'),
-          NavigationDestination(icon: Icon(Icons.explore_outlined), selectedIcon: Icon(Icons.explore_rounded), label: 'Explore'),
-          NavigationDestination(icon: Icon(Icons.favorite_border_rounded), selectedIcon: Icon(Icons.favorite_rounded), label: 'Saved'),
-          NavigationDestination(icon: Icon(Icons.tune_rounded), selectedIcon: Icon(Icons.tune_rounded), label: 'Settings'),
-        ],
+        actions: [IconButton(tooltip: 'Saved prompts', onPressed: () => setState(() { showFavoritesOnly = !showFavoritesOnly; }), icon: Icon(showFavoritesOnly ? Icons.favorite_rounded : Icons.favorite_border_rounded)), const SizedBox(width: 5)],
       ),
       body: StreamBuilder<DatabaseEvent>(
         stream: ref.onValue,
@@ -978,7 +962,7 @@ class _PromptLibraryState extends State<PromptLibrary> {
             const SizedBox(height: 8),
             const Text('Discover prompts. Create without limits.', style: TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w600)),
             const SizedBox(height: 15),
-            InkWell(onTap: () { setState(() { selectedCategory = 'All'; showFavoritesOnly = false; _selectedNavIndex = 1; }); }, borderRadius: BorderRadius.circular(12), child: Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)), child: const Row(mainAxisSize: MainAxisSize.min, children: [Text('Explore prompts', style: TextStyle(color: Color(0xff29204e), fontSize: 10, fontWeight: FontWeight.w900)), SizedBox(width: 7), Icon(Icons.arrow_forward_rounded, size: 14, color: Color(0xff29204e))]))),
+            InkWell(onTap: () { setState(() { selectedCategory = 'All'; showFavoritesOnly = false; }); }, borderRadius: BorderRadius.circular(12), child: Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)), child: const Row(mainAxisSize: MainAxisSize.min, children: [Text('Explore prompts', style: TextStyle(color: Color(0xff29204e), fontSize: 10, fontWeight: FontWeight.w900)), SizedBox(width: 7), Icon(Icons.arrow_forward_rounded, size: 14, color: Color(0xff29204e))]))),
           ]),
         ]),
       ),
