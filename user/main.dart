@@ -962,7 +962,6 @@ class _PromptLibraryState extends State<PromptLibrary> {
             const SizedBox(height: 8),
             const Text('Discover prompts. Create without limits.', style: TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w600)),
             const SizedBox(height: 15),
-            InkWell(onTap: () { setState(() { selectedCategory = 'All'; showFavoritesOnly = false; }); }, borderRadius: BorderRadius.circular(12), child: Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)), child: const Row(mainAxisSize: MainAxisSize.min, children: [Text('Explore prompts', style: TextStyle(color: Color(0xff29204e), fontSize: 10, fontWeight: FontWeight.w900)), SizedBox(width: 7), Icon(Icons.arrow_forward_rounded, size: 14, color: Color(0xff29204e))]))),
           ]),
         ]),
       ),
