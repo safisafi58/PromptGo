@@ -148,8 +148,11 @@ jobs:
           manifest = Path("user_app/android/app/src/main/AndroidManifest.xml")
           text = manifest.read_text()
           permission = '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />'
+          storage_permission = '    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />'
           if "android.permission.POST_NOTIFICATIONS" not in text:
               text = text.replace("    <application", permission + "\n    <application", 1)
+          if "android.permission.WRITE_EXTERNAL_STORAGE" not in text:
+              text = text.replace("    <application", storage_permission + "\n    <application", 1)
           metadata = """        <meta-data
                       android:name="com.google.firebase.messaging.default_notification_channel_id"
                       android:value="promptgo_new_posts" />
