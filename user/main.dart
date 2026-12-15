@@ -1026,7 +1026,6 @@ class _PromptLibraryState extends State<PromptLibrary> {
                 enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: BorderSide(color: Theme.of(context).colorScheme.primary.withValues(alpha: .18))),
               ),
             )),
-            Padding(padding: const EdgeInsets.fromLTRB(18, 8, 18, 8), child: Row(children: [const Expanded(child: Text('Explore categories', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900))), Text('VIEW ALL', style: TextStyle(fontSize: 9, letterSpacing: 1, fontWeight: FontWeight.w900, color: Theme.of(context).colorScheme.tertiary))])),
             StreamBuilder<DatabaseEvent>(
               stream: FirebaseDatabase.instance.ref('categories').onValue,
               builder: (context, categorySnapshot) {
@@ -1042,7 +1041,75 @@ class _PromptLibraryState extends State<PromptLibrary> {
                   }
                 }
                 final active = prompts.map((p) => (p['category'] ?? '').toString().trim()).where((v) => v.isNotEmpty).toSet().toList()..sort();
-                return SizedBox(height: 102, child: ListView(
+                final allCategories = <String>{'All', 'New', 'Trending', ...active}.toList();
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 8, 18, 8),
+                      child: Row(
+                        children: [
+                          const Expanded(child: Text('Explore categories', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900))),
+                          InkWell(
+                            borderRadius: BorderRadius.circular(8),
+                            onTap: () => showModalBottomSheet(
+                              context: context,
+                              isScrollControlled: true,
+                              backgroundColor: Theme.of(context).colorScheme.surface,
+                              shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+                              builder: (sheetContext) => SafeArea(
+                                child: SizedBox(
+                                  height: MediaQuery.of(sheetContext).size.height * .78,
+                                  child: Column(
+                                    children: [
+                                      Padding(
+                                        padding: const EdgeInsets.fromLTRB(20, 18, 12, 14),
+                                        child: Row(
+                                          children: [
+                                            const Expanded(child: Text('All categories', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900))),
+                                            IconButton(onPressed: () => Navigator.pop(sheetContext), icon: const Icon(Icons.close_rounded)),
+                                          ],
+                                        ),
+                                      ),
+                                      Expanded(
+                                        child: GridView.builder(
+                                          padding: const EdgeInsets.fromLTRB(12, 4, 12, 20),
+                                          itemCount: allCategories.length,
+                                          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, mainAxisExtent: 108, crossAxisSpacing: 4, mainAxisSpacing: 8),
+                                          itemBuilder: (gridContext, index) {
+                                            final category = allCategories[index];
+                                            return Center(
+                                              child: _buildCategoryCircle(
+                                                gridContext,
+                                                category,
+                                                images[category] ?? '',
+                                                selectedCategory == category,
+                                                () async {
+                                                  Navigator.pop(sheetContext);
+                                                  if (category != 'All' && category != 'New' && category != 'Trending') {
+                                                    await PromptGoAds.instance.onUserClick();
+                                                  }
+                                                  if (mounted) setState(() => selectedCategory = category);
+                                                },
+                                              ),
+                                            );
+                                          },
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+                              child: Text('VIEW ALL', style: TextStyle(fontSize: 10, letterSpacing: 1, fontWeight: FontWeight.w900, color: Theme.of(context).colorScheme.tertiary)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    SizedBox(height: 102, child: ListView(
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                   children: [
@@ -1055,7 +1122,9 @@ class _PromptLibraryState extends State<PromptLibrary> {
                         if (context.mounted) setState(() => selectedCategory = category);
                       }),
                   ],
-                ));
+                )),
+                  ],
+                );
               },
             ),
             _buildAdvertisementSection(context),
