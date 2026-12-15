@@ -767,7 +767,7 @@ class _PromptLibraryState extends State<PromptLibrary> {
           const SizedBox(width: 11),
           Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [const Text('PromptGo', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 19, letterSpacing: -.4)), Text('AI PROMPT STUDIO', style: TextStyle(fontSize: 8, letterSpacing: 1.5, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.tertiary))]),
         ]),
-        actions: [IconButton(tooltip: 'Notifications', onPressed: () {}, icon: const Icon(Icons.notifications_none_rounded)), const SizedBox(width: 5)],
+        actions: [IconButton(tooltip: 'Saved prompts', onPressed: () => setState(() { showFavoritesOnly = !showFavoritesOnly; _selectedNavIndex = showFavoritesOnly ? 2 : 0; }), icon: Icon(showFavoritesOnly ? Icons.favorite_rounded : Icons.favorite_border_rounded)), const SizedBox(width: 5)],
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedNavIndex,
@@ -885,19 +885,39 @@ class _PromptLibraryState extends State<PromptLibrary> {
                   physics: const NeverScrollableScrollPhysics(),
                   padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
                   itemCount: shownCount,
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, crossAxisSpacing: 10, mainAxisSpacing: 10, childAspectRatio: 0.82),
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: 0.76),
                   itemBuilder: (context, index) {
                     final p = visible[index];
                     final id = p['id'] as String;
                     final favorite = favoriteIds.contains(id);
                     final imageUrl = (p['imageUrl'] ?? '').toString();
-                    return Card(clipBehavior: Clip.antiAlias, child: InkWell(onTap: () async { await PromptGoAds.instance.onUserClick(); if (context.mounted) _showDetails(context, p); }, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Expanded(child: Stack(fit: StackFit.expand, children: [
-                        if (imageUrl.isNotEmpty) _imageWithBlurBackground(imageUrl) else Container(color: Theme.of(context).colorScheme.surfaceContainerHighest, child: const Icon(Icons.image_outlined, size: 42)),
-                        Positioned(right: 4, top: 4, child: CircleAvatar(backgroundColor: Colors.black45, radius: 17, child: IconButton(padding: EdgeInsets.zero, iconSize: 18, onPressed: () async { await PromptGoAds.instance.onUserClick(); if (context.mounted) _toggleFavorite(id); }, icon: Icon(favorite ? Icons.favorite : Icons.favorite_border, color: Colors.white)))),
-                      ])),
-                      Padding(padding: const EdgeInsets.fromLTRB(11, 10, 11, 11), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(p['title'] as String, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5)), const SizedBox(height: 6), Row(children: [Icon(Icons.auto_awesome_rounded, size: 12, color: Theme.of(context).colorScheme.tertiary), const SizedBox(width: 5), Expanded(child: Text(p['category'] as String, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary)))] )])),
-                    ]))); 
+                    return InkWell(
+                      borderRadius: BorderRadius.circular(22),
+                      onTap: () async { await PromptGoAds.instance.onUserClick(); if (context.mounted) _showDetails(context, p); },
+                      child: Container(
+                        clipBehavior: Clip.antiAlias,
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(22),
+                          border: Border.all(color: Theme.of(context).colorScheme.outline.withValues(alpha: .13)),
+                          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: Theme.of(context).brightness == Brightness.dark ? .18 : .05), blurRadius: 16, offset: const Offset(0, 7))],
+                        ),
+                        child: Stack(fit: StackFit.expand, children: [
+                          if (imageUrl.isNotEmpty)
+                            Image.network(imageUrl, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(color: Theme.of(context).colorScheme.surfaceContainerHighest, child: const Icon(Icons.image_outlined, size: 42)))
+                          else
+                            Container(color: Theme.of(context).colorScheme.surfaceContainerHighest, child: const Icon(Icons.auto_awesome_rounded, size: 42)),
+                          const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.transparent, Color(0x22000000), Color(0xdd000000)], stops: [0, .48, 1]))),
+                          Positioned(left: 10, top: 10, child: Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6), decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withValues(alpha: .92), borderRadius: BorderRadius.circular(30)), child: Text((p['category'] ?? 'AI PROMPT').toString().toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: .6)))),
+                          Positioned(right: 8, top: 7, child: Material(color: Colors.black45, shape: const CircleBorder(), child: IconButton(constraints: const BoxConstraints.tightFor(width: 34, height: 34), padding: EdgeInsets.zero, iconSize: 17, onPressed: () async { await PromptGoAds.instance.onUserClick(); if (context.mounted) _toggleFavorite(id); }, icon: Icon(favorite ? Icons.favorite_rounded : Icons.favorite_border_rounded, color: favorite ? const Color(0xffff5478) : Colors.white)))),
+                          Positioned(left: 12, right: 12, bottom: 13, child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                            Text(p['title'] as String, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: Colors.white, height: 1.15)),
+                            const SizedBox(height: 9),
+                            Row(children: [const Icon(Icons.auto_awesome_rounded, size: 13, color: Color(0xff65e3ff)), const SizedBox(width: 5), const Text('VIEW PROMPT', style: TextStyle(fontSize: 9, color: Colors.white70, fontWeight: FontWeight.w900, letterSpacing: 1)), const Spacer(), const Icon(Icons.arrow_outward_rounded, size: 15, color: Colors.white)]),
+                          ])),
+                        ]),
+                      ),
+                    );; 
                   },
                 ),
             if (visible.length > _itemsToShow) Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 28), child: FilledButton.icon(onPressed: () async { await PromptGoAds.instance.onUserClick(); if (mounted) setState(() => _itemsToShow += 10); }, icon: const Icon(Icons.expand_more_rounded), label: const Text('Load 10 more prompts'))),
