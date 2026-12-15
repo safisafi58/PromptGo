@@ -629,13 +629,41 @@ ThemeData promptGoTheme({required bool dark, required Color seed}) {
     progressIndicatorTheme: ProgressIndicatorThemeData(color: base.tertiary),
     dividerTheme: DividerThemeData(color: edge, thickness: 1),
     pageTransitionsTheme: const PageTransitionsTheme(builders: {
-      TargetPlatform.android: ZoomPageTransitionsBuilder(),
-      TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-      TargetPlatform.windows: ZoomPageTransitionsBuilder(),
-      TargetPlatform.linux: ZoomPageTransitionsBuilder(),
-      TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+      TargetPlatform.android: PromptGoPageTransitionsBuilder(),
+      TargetPlatform.iOS: PromptGoPageTransitionsBuilder(),
+      TargetPlatform.windows: PromptGoPageTransitionsBuilder(),
+      TargetPlatform.linux: PromptGoPageTransitionsBuilder(),
+      TargetPlatform.macOS: PromptGoPageTransitionsBuilder(),
     }),
   );
+}
+
+class PromptGoPageTransitionsBuilder extends PageTransitionsBuilder {
+  const PromptGoPageTransitionsBuilder();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);
+    return FadeTransition(
+      opacity: curved,
+      child: SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(0.035, 0.018),
+          end: Offset.zero,
+        ).animate(curved),
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.985, end: 1).animate(curved),
+          child: child,
+        ),
+      ),
+    );
+  }
 }
 
 class PromptGoUser extends StatelessWidget {
@@ -873,7 +901,22 @@ class _PromptLibraryState extends State<PromptLibrary> {
                     final id = p['id'] as String;
                     final favorite = favoriteIds.contains(id);
                     final imageUrl = (p['imageUrl'] ?? '').toString();
-                    return InkWell(
+                    return TweenAnimationBuilder<double>(
+                      key: ValueKey('prompt_card_$id'),
+                      tween: Tween<double>(begin: 0, end: 1),
+                      duration: Duration(milliseconds: 420 + (index % 6) * 45),
+                      curve: Curves.easeOutCubic,
+                      builder: (context, value, child) => Opacity(
+                        opacity: value,
+                        child: Transform.translate(
+                          offset: Offset(0, 22 * (1 - value)),
+                          child: Transform.scale(
+                            scale: 0.96 + (0.04 * value),
+                            child: child,
+                          ),
+                        ),
+                      ),
+                      child: InkWell(
                       borderRadius: BorderRadius.circular(22),
                       onTap: () async { await PromptGoAds.instance.onUserClick(); if (context.mounted) _showDetails(context, p); },
                       child: Container(
@@ -899,7 +942,8 @@ class _PromptLibraryState extends State<PromptLibrary> {
                           ])),
                         ]),
                       ),
-                    ); 
+                      ),
+                    );
                   },
                 ),
             if (visible.length > _itemsToShow) Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 28), child: FilledButton.icon(onPressed: () async { await PromptGoAds.instance.onUserClick(); if (mounted) setState(() => _itemsToShow += 10); }, icon: const Icon(Icons.expand_more_rounded), label: const Text('Load 10 more prompts'))),
