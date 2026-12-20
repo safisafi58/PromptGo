@@ -182,14 +182,33 @@ class PromptGoAds {
     _clickCount++;
     if (_clickCount < 3) return;
     _clickCount = 0;
+
+    // Navigation/button clicks may occasionally show an interstitial.
+    // Rewarded ads are reserved exclusively for the explicit Copy action.
+    if (!math.Random().nextBool()) return;
+
     final ad = _interstitial;
-    if (ad == null) { _loadInterstitial(); return; }
+    if (ad == null) {
+      _loadInterstitial();
+      return;
+    }
     _interstitial = null;
     _fullScreenAdShowing = true;
     final done = Completer<void>();
     ad.fullScreenContentCallback = FullScreenContentCallback(
-      onAdDismissedFullScreenContent: (ad) { ad.dispose(); _fullScreenAdShowing = false; _loadInterstitial(); if (!done.isCompleted) done.complete(); },
-      onAdFailedToShowFullScreenContent: (ad, error) { debugPrint('Interstitial show failed: $error'); ad.dispose(); _fullScreenAdShowing = false; _loadInterstitial(); if (!done.isCompleted) done.complete(); },
+      onAdDismissedFullScreenContent: (ad) {
+        ad.dispose();
+        _fullScreenAdShowing = false;
+        _loadInterstitial();
+        if (!done.isCompleted) done.complete();
+      },
+      onAdFailedToShowFullScreenContent: (ad, error) {
+        debugPrint('Interstitial show failed: $error');
+        ad.dispose();
+        _fullScreenAdShowing = false;
+        _loadInterstitial();
+        if (!done.isCompleted) done.complete();
+      },
     );
     ad.show();
     await done.future;
