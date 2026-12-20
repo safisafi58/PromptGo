@@ -1170,8 +1170,22 @@ class _PromptLibraryState extends State<PromptLibrary> with WidgetsBindingObserv
                     categoryCounts[categoryName] = (categoryCounts[categoryName] ?? 0) + 1;
                   }
                 }
-                final active = prompts.map((p) => (p['category'] ?? '').toString().trim()).where((v) => v.isNotEmpty).toSet().toList()..sort();
-                final allCategories = <String>{'All', 'New', 'Trending', ...active}.toList();
+                final categoryOrder = <String, int>{};
+                if (rawCategories is Map) {
+                  for (final entry in rawCategories.entries) {
+                    if (entry.value is! Map) continue;
+                    final data = Map<dynamic, dynamic>.from(entry.value as Map);
+                    final name = (data['name'] ?? '').toString().trim();
+                    final order = data['order'];
+                    if (name.isNotEmpty && order is num) categoryOrder[name] = order.toInt();
+                  }
+                }
+                final active = prompts.map((p) => (p['category'] ?? '').toString().trim()).where((v) => v.isNotEmpty).toSet().toList()
+                  ..sort((a, b) {
+                    final byOrder = (categoryOrder[a] ?? 1000000).compareTo(categoryOrder[b] ?? 1000000);
+                    return byOrder != 0 ? byOrder : a.toLowerCase().compareTo(b.toLowerCase());
+                  });
+                final allCategories = <String>['All', 'New', 'Trending', ...active];
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
