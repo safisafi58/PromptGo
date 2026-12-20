@@ -27,12 +27,16 @@ class PromptGoAds {
   static const bool enabled = true;
   static const String _rewardedId = 'ca-app-pub-4662993198213260/8861411846';
   static const String _interstitialId = 'ca-app-pub-4662993198213260/4898116103';
+  static const String _bannerId = 'ca-app-pub-4662993198213260/1557636894';
+  static const String _appOpenId = 'ca-app-pub-4662993198213260/4661758447';
   RewardedAd? _rewarded;
   InterstitialAd? _interstitial;
+  AppOpenAd? _appOpen;
   Future<void>? _rewardedLoading;
   int _clickCount = 0;
   bool _fullScreenAdShowing = false;
   bool _initialized = false;
+  bool _appOpenLoading = false;
 
   Future<void> initialize() async {
     if (_initialized) return;
@@ -41,6 +45,7 @@ class PromptGoAds {
       await MobileAds.instance.initialize();
       unawaited(_loadRewarded());
       _loadInterstitial();
+      _loadAppOpen();
     } catch (e) {
       debugPrint('AdMob initialization failed: $e');
       _initialized = false;
@@ -95,6 +100,50 @@ class PromptGoAds {
     );
   }
 
+  void _loadAppOpen() {
+    if (_appOpen != null || _appOpenLoading) return;
+    _appOpenLoading = true;
+    AppOpenAd.load(
+      adUnitId: _appOpenId,
+      request: const AdRequest(),
+      adLoadCallback: AppOpenAdLoadCallback(
+        onAdLoaded: (ad) {
+          _appOpenLoading = false;
+          _appOpen = ad;
+        },
+        onAdFailedToLoad: (error) {
+          _appOpenLoading = false;
+          debugPrint('App open load failed: $error');
+        },
+      ),
+    );
+  }
+
+  void showAppOpenIfAvailable() {
+    if (!_initialized || _fullScreenAdShowing) return;
+    final ad = _appOpen;
+    if (ad == null) {
+      _loadAppOpen();
+      return;
+    }
+    _appOpen = null;
+    _fullScreenAdShowing = true;
+    ad.fullScreenContentCallback = FullScreenContentCallback(
+      onAdDismissedFullScreenContent: (ad) {
+        ad.dispose();
+        _fullScreenAdShowing = false;
+        _loadAppOpen();
+      },
+      onAdFailedToShowFullScreenContent: (ad, error) {
+        debugPrint('App open show failed: $error');
+        ad.dispose();
+        _fullScreenAdShowing = false;
+        _loadAppOpen();
+      },
+    );
+    ad.show();
+  }
+
   Future<void> onUserClick() async {
     // Start AdMob lazily after the app is already open; never initialize ads
     // during the cold-start / splash sequence.
@@ -121,13 +170,70 @@ class PromptGoAds {
   void dispose() {
     _rewarded?.dispose();
     _interstitial?.dispose();
+    _appOpen?.dispose();
   }
 }
 
-class PromptGoBannerAd extends StatelessWidget {
+class PromptGoBannerAd extends StatefulWidget {
   const PromptGoBannerAd({super.key});
   @override
-  Widget build(BuildContext context) => const SizedBox.shrink();
+  State<PromptGoBannerAd> createState() => _PromptGoBannerAdState();
+}
+
+class _PromptGoBannerAdState extends State<PromptGoBannerAd> {
+  BannerAd? _banner;
+  bool _loaded = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_banner != null) return;
+    _loadBanner();
+  }
+
+  Future<void> _loadBanner() async {
+    final width = MediaQuery.sizeOf(context).width.truncate();
+    final size = await AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(width);
+    if (!mounted || size == null) return;
+    final banner = BannerAd(
+      adUnitId: PromptGoAds._bannerId,
+      request: const AdRequest(),
+      size: size,
+      listener: BannerAdListener(
+        onAdLoaded: (ad) {
+          if (!mounted) {
+            ad.dispose();
+            return;
+          }
+          setState(() => _loaded = true);
+        },
+        onAdFailedToLoad: (ad, error) {
+          debugPrint('Banner load failed: $error');
+          ad.dispose();
+          if (mounted) setState(() { _banner = null; _loaded = false; });
+        },
+      ),
+    );
+    _banner = banner;
+    await banner.load();
+  }
+
+  @override
+  void dispose() {
+    _banner?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final banner = _banner;
+    if (!_loaded || banner == null) return const SizedBox.shrink();
+    return SizedBox(
+      width: banner.size.width.toDouble(),
+      height: banner.size.height.toDouble(),
+      child: AdWidget(ad: banner),
+    );
+  }
 }
 
 
@@ -903,7 +1009,7 @@ class PromptLibrary extends StatefulWidget {
   @override
   State<PromptLibrary> createState() => _PromptLibraryState();
 }
-class _PromptLibraryState extends State<PromptLibrary> {
+class _PromptLibraryState extends State<PromptLibrary> with WidgetsBindingObserver {
   final searchController = TextEditingController();
   final PageController _latestPageController = PageController(viewportFraction: 0.92);
   Timer? _latestSlideTimer;
@@ -914,10 +1020,13 @@ class _PromptLibraryState extends State<PromptLibrary> {
   String selectedCategory = 'All';
   bool showFavoritesOnly = false;
   int _itemsToShow = 10;
+  bool _appWasBackgrounded = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    unawaited(PromptGoAds.instance.initialize());
     _loadFavorites();
     _updateSubscription = FirebaseDatabase.instance.ref('appUpdate').onValue.listen((event) async {
       if (_updateScreenShown || !mounted || event.snapshot.value is! Map) return;
@@ -958,7 +1067,20 @@ class _PromptLibraryState extends State<PromptLibrary> {
     }
   }
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.detached) {
+      _appWasBackgrounded = true;
+    } else if (state == AppLifecycleState.resumed && _appWasBackgrounded) {
+      _appWasBackgrounded = false;
+      PromptGoAds.instance.showAppOpenIfAvailable();
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _latestSlideTimer?.cancel();
     _updateSubscription?.cancel();
     _latestPageController.dispose();
