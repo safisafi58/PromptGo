@@ -1187,6 +1187,33 @@ class _AdminCategoriesPageState extends State<AdminCategoriesPage> {
     }
   }
 
+  Future<void> _moveCategory(List<String> currentNames, int index, int delta, Map<String, Map<String, dynamic>> saved) async {
+    final target = index + delta;
+    if (_busy || target < 0 || target >= currentNames.length) return;
+    final reordered = [...currentNames];
+    final moved = reordered.removeAt(index);
+    reordered.insert(target, moved);
+    setState(() => _busy = true);
+    try {
+      for (var i = 0; i < reordered.length; i++) {
+        final name = reordered[i];
+        final id = saved[name]?['id']?.toString();
+        final data = {'name': name, 'order': i};
+        if (id != null && id.isNotEmpty) {
+          await _ref.child(id).update(data);
+        } else {
+          final newRef = _ref.push();
+          await newRef.set({...data, 'createdAt': ServerValue.timestamp});
+        }
+      }
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('"$moved" moved to position ${target + 1}.')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not reorder categories: $e')));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _chooseImage(String name, String? savedId) async {
     final storage = Supabase.instance.client.storage.from('promptgo-media');
     setState(() => _busy = true);
@@ -1291,32 +1318,44 @@ class _AdminCategoriesPageState extends State<AdminCategoriesPage> {
           if (name.isNotEmpty) saved[name] = {'id': entry.key.toString(), ...data};
         }
       }
-      final names = <String>{...promptCategories, ...saved.keys}.toList()..sort();
+      final names = <String>{...promptCategories, ...saved.keys}.toList()
+        ..sort((a, b) {
+          final ao = saved[a]?['order'];
+          final bo = saved[b]?['order'];
+          final av = ao is num ? ao.toInt() : 1000000;
+          final bv = bo is num ? bo.toInt() : 1000000;
+          final byOrder = av.compareTo(bv);
+          return byOrder != 0 ? byOrder : a.toLowerCase().compareTo(b.toLowerCase());
+        });
       return ListView(padding: const EdgeInsets.fromLTRB(14, 14, 14, 100), children: [
-        const Padding(padding: EdgeInsets.only(bottom: 12), child: Text('Choose a photo for each category. Only categories that contain prompts are shown in the User app.', style: TextStyle(height: 1.4))),
+        const Padding(padding: EdgeInsets.only(bottom: 12), child: Text('Use the up/down arrows to choose the category order. The same order appears in the User app. Only categories that contain prompts are shown there.', style: TextStyle(height: 1.4))),
         if (snapshot.hasError) Text('Could not load categories: ${snapshot.error}'),
-        for (final name in names)
+        for (var index = 0; index < names.length; index++)
           Card(child: ListTile(
             leading: CircleAvatar(
               radius: 27,
-              backgroundImage: ((saved[name]?['imageUrl'] ?? '').toString().startsWith('http')) ? NetworkImage(saved[name]!['imageUrl'].toString()) : null,
-              child: ((saved[name]?['imageUrl'] ?? '').toString().isEmpty) ? const Icon(Icons.category_outlined) : null,
+              backgroundImage: ((saved[names[index]]?['imageUrl'] ?? '').toString().startsWith('http')) ? NetworkImage(saved[names[index]]!['imageUrl'].toString()) : null,
+              child: ((saved[names[index]]?['imageUrl'] ?? '').toString().isEmpty) ? const Icon(Icons.category_outlined) : null,
             ),
-            title: Text(name, style: const TextStyle(fontWeight: FontWeight.w800)),
-            subtitle: Text(((saved[name]?['imageUrl'] ?? '').toString().isEmpty) ? 'No category image selected' : 'Category image saved'),
-            trailing: PopupMenuButton<String>(
-              tooltip: 'Category options',
-              onSelected: (action) {
-                if (action == 'image') _chooseImage(name, saved[name]?['id']?.toString());
-                if (action == 'edit') _editCategory(name, saved[name]);
-                if (action == 'delete') _deleteCategory(name, saved[name]?['id']?.toString());
-              },
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'image', child: ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.photo_library_outlined), title: Text('Choose image'))),
-                PopupMenuItem(value: 'edit', child: ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.edit_outlined), title: Text('Edit'))),
-                PopupMenuItem(value: 'delete', child: ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.delete_outline, color: Colors.red), title: Text('Delete'))),
-              ],
-            ),
+            title: Text(names[index], style: const TextStyle(fontWeight: FontWeight.w800)),
+            subtitle: Text('Position ${index + 1} • ${((saved[names[index]]?['imageUrl'] ?? '').toString().isEmpty) ? 'No category image selected' : 'Category image saved'}'),
+            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+              IconButton(tooltip: 'Move up', onPressed: _busy || index == 0 ? null : () => _moveCategory(names, index, -1, saved), icon: const Icon(Icons.keyboard_arrow_up_rounded)),
+              IconButton(tooltip: 'Move down', onPressed: _busy || index == names.length - 1 ? null : () => _moveCategory(names, index, 1, saved), icon: const Icon(Icons.keyboard_arrow_down_rounded)),
+              PopupMenuButton<String>(
+                tooltip: 'Category options',
+                onSelected: (action) {
+                  if (action == 'image') _chooseImage(names[index], saved[names[index]]?['id']?.toString());
+                  if (action == 'edit') _editCategory(names[index], saved[names[index]]);
+                  if (action == 'delete') _deleteCategory(names[index], saved[names[index]]?['id']?.toString());
+                },
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'image', child: ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.photo_library_outlined), title: Text('Choose image'))),
+                  PopupMenuItem(value: 'edit', child: ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.edit_outlined), title: Text('Edit'))),
+                  PopupMenuItem(value: 'delete', child: ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.delete_outline, color: Colors.red), title: Text('Delete'))),
+                ],
+              ),
+            ]),
           )),
       ]);
     }),
