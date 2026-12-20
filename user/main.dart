@@ -99,6 +99,35 @@ class PromptGoAds {
     );
   }
 
+  Future<void> showInterstitialForAi() async {
+    if (!_initialized) await initialize();
+    final ad = _interstitial;
+    if (ad == null) {
+      _loadInterstitial();
+      return;
+    }
+    _interstitial = null;
+    _fullScreenAdShowing = true;
+    final done = Completer<void>();
+    ad.fullScreenContentCallback = FullScreenContentCallback(
+      onAdDismissedFullScreenContent: (ad) {
+        ad.dispose();
+        _fullScreenAdShowing = false;
+        _loadInterstitial();
+        if (!done.isCompleted) done.complete();
+      },
+      onAdFailedToShowFullScreenContent: (ad, error) {
+        debugPrint('AI interstitial show failed: $error');
+        ad.dispose();
+        _fullScreenAdShowing = false;
+        _loadInterstitial();
+        if (!done.isCompleted) done.complete();
+      },
+    );
+    ad.show();
+    await done.future;
+  }
+
   void _loadAppOpen() {
     if (_appOpen != null || _appOpenLoading) return;
     _appOpenLoading = true;
@@ -1676,11 +1705,8 @@ class _PromptDetailPageState extends State<PromptDetailPage> {
 
   Future<void> _useAiApp(String url) async {
     if (!_typingComplete || (widget.prompt['content'] ?? '').toString().isEmpty) return;
-    final earned = await PromptGoAds.instance.showRewarded();
-    if (!earned) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Test ad is not available right now. Check your internet connection and try again.')));
-      return;
-    }
+    await PromptGoAds.instance.showInterstitialForAi();
+    if (!mounted) return;
     final fullText = (widget.prompt['content'] ?? '').toString();
     await Clipboard.setData(ClipboardData(text: fullText));
     await _recordPromptCopy((widget.prompt['id'] ?? '').toString(), (widget.prompt['title'] ?? 'Untitled').toString());
