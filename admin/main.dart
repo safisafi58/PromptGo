@@ -1105,6 +1105,88 @@ class _AdminCategoriesPageState extends State<AdminCategoriesPage> {
     }
   }
 
+  Future<void> _editCategory(String oldName, Map<String, dynamic>? saved) async {
+    final controller = TextEditingController(text: oldName);
+    final newName = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Edit category'),
+      content: TextField(controller: controller, autofocus: true, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Category name')),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+        FilledButton(onPressed: () { final value = controller.text.trim(); if (value.isNotEmpty) Navigator.pop(ctx, value); }, child: const Text('Save')),
+      ],
+    ));
+    controller.dispose();
+    if (newName == null || newName.trim().isEmpty || newName.trim() == oldName) return;
+    final value = newName.trim();
+    try {
+      final categories = await _ref.get();
+      if (categories.value is Map) {
+        for (final entry in (categories.value as Map).entries) {
+          if (entry.key.toString() != (saved?['id'] ?? '').toString() &&
+              entry.value is Map &&
+              (entry.value['name'] ?? '').toString().trim().toLowerCase() == value.toLowerCase()) {
+            if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('This category already exists.')));
+            return;
+          }
+        }
+      }
+      final promptsRef = FirebaseDatabase.instance.ref('prompts');
+      final prompts = await promptsRef.get();
+      final updates = <String, Object?>{};
+      if (prompts.value is Map) {
+        for (final entry in (prompts.value as Map).entries) {
+          if (entry.value is Map && (entry.value['category'] ?? '').toString().trim() == oldName) {
+            updates '${entry.key}/category' = value;
+          }
+        }
+      }
+      if (updates.isNotEmpty) await promptsRef.update(updates);
+      final id = (saved?['id'] ?? '').toString();
+      final categoryData = <String, Object?>{
+        'name': value,
+        'imageUrl': (saved?['imageUrl'] ?? '').toString(),
+        'updatedAt': ServerValue.timestamp,
+      };
+      if (id.isEmpty) {
+        await _ref.push().set({...categoryData, 'createdAt': ServerValue.timestamp});
+      } else {
+        await _ref.child(id).update(categoryData);
+      }
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Category renamed to $value.')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not edit category: $e')));
+    }
+  }
+
+  Future<void> _deleteCategory(String name, String? savedId) async {
+    final confirmed = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Delete category?'),
+      content: Text('Delete "$name"? Prompts in this category will remain in All, but will no longer have this category assigned.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+        FilledButton.tonal(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
+      ],
+    ));
+    if (confirmed != true) return;
+    try {
+      final promptsRef = FirebaseDatabase.instance.ref('prompts');
+      final prompts = await promptsRef.get();
+      final updates = <String, Object?>{};
+      if (prompts.value is Map) {
+        for (final entry in (prompts.value as Map).entries) {
+          if (entry.value is Map && (entry.value['category'] ?? '').toString().trim() == name) {
+            updates '${entry.key}/category' = null;
+          }
+        }
+      }
+      if (updates.isNotEmpty) await promptsRef.update(updates);
+      if (savedId != null && savedId.isNotEmpty) await _ref.child(savedId).remove();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Category "$name" deleted.')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not delete category: $e')));
+    }
+  }
+
   Future<void> _chooseImage(String name, String? savedId) async {
     final storage = Supabase.instance.client.storage.from('promptgo-media');
     setState(() => _busy = true);
@@ -1222,7 +1304,19 @@ class _AdminCategoriesPageState extends State<AdminCategoriesPage> {
             ),
             title: Text(name, style: const TextStyle(fontWeight: FontWeight.w800)),
             subtitle: Text(((saved[name]?['imageUrl'] ?? '').toString().isEmpty) ? 'No category image selected' : 'Category image saved'),
-            trailing: IconButton(tooltip: 'Choose category image', onPressed: _busy ? null : () => _chooseImage(name, saved[name]?['id']?.toString()), icon: const Icon(Icons.photo_library_outlined)),
+            trailing: PopupMenuButton<String>(
+              tooltip: 'Category options',
+              onSelected: (action) {
+                if (action == 'image') _chooseImage(name, saved[name]?['id']?.toString());
+                if (action == 'edit') _editCategory(name, saved[name]);
+                if (action == 'delete') _deleteCategory(name, saved[name]?['id']?.toString());
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'image', child: ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.photo_library_outlined), title: Text('Choose image'))),
+                PopupMenuItem(value: 'edit', child: ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.edit_outlined), title: Text('Edit'))),
+                PopupMenuItem(value: 'delete', child: ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.delete_outline, color: Colors.red), title: Text('Delete'))),
+              ],
+            ),
           )),
       ]);
     }),
