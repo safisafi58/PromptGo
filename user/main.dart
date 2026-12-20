@@ -1397,23 +1397,9 @@ class _PromptLibraryState extends State<PromptLibrary> with WidgetsBindingObserv
               ),
             if (imageUrl.startsWith('http')) ClipRRect(borderRadius: BorderRadius.circular(16), child: Image.network(imageUrl, fit: BoxFit.cover)),
             if (imageUrl.startsWith('http')) DecoratedBox(decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), color: Colors.black.withValues(alpha: selected ? .25 : .48))),
-            Positioned(
-              top: 6,
-              right: 7,
-              child: Text(
-                _formatCategoryCount(count),
-                style: TextStyle(
-                  color: imageUrl.startsWith('http') || selected || specialColors != null
-                      ? Colors.white
-                      : Theme.of(context).colorScheme.onSurfaceVariant,
-                  fontSize: 9,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
             Padding(padding: const EdgeInsets.all(9), child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
               Icon(icon, size: 20, color: imageUrl.startsWith('http') || selected || specialColors != null ? Colors.white : color),
-              Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: imageUrl.startsWith('http') || selected || specialColors != null ? Colors.white : Theme.of(context).colorScheme.onSurface, fontSize: 11, fontWeight: FontWeight.w900)),
+              Text('$name (${_formatCategoryCount(count)})', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: imageUrl.startsWith('http') || selected || specialColors != null ? Colors.white : Theme.of(context).colorScheme.onSurface, fontSize: 11, fontWeight: FontWeight.w900)),
             ])),
           ]),
         ),
