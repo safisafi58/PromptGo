@@ -1214,7 +1214,6 @@ class _PromptLibraryState extends State<PromptLibrary> with WidgetsBindingObserv
                                                 category,
                                                 images[category] ?? '',
                                                 selectedCategory == category,
-                                                count: categoryCounts[category] ?? 0,
                                                 () async {
                                                   Navigator.pop(sheetContext);
                                                   if (category != 'All' && category != 'New' && category != 'Trending') {
@@ -1222,6 +1221,7 @@ class _PromptLibraryState extends State<PromptLibrary> with WidgetsBindingObserv
                                                   }
                                                   if (mounted) setState(() => selectedCategory = category);
                                                 },
+                                                count: categoryCounts[category] ?? 0,
                                               ),
                                             );
                                           },
