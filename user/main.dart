@@ -27,7 +27,6 @@ class PromptGoAds {
   static const bool enabled = true;
   static const String _rewardedId = 'ca-app-pub-4662993198213260/8861411846';
   static const String _interstitialId = 'ca-app-pub-4662993198213260/4898116103';
-  static const String _bannerId = 'ca-app-pub-4662993198213260/1557636894';
   static const String _appOpenId = 'ca-app-pub-4662993198213260/4661758447';
   RewardedAd? _rewarded;
   InterstitialAd? _interstitial;
@@ -173,69 +172,6 @@ class PromptGoAds {
     _appOpen?.dispose();
   }
 }
-
-class PromptGoBannerAd extends StatefulWidget {
-  const PromptGoBannerAd({super.key});
-  @override
-  State<PromptGoBannerAd> createState() => _PromptGoBannerAdState();
-}
-
-class _PromptGoBannerAdState extends State<PromptGoBannerAd> {
-  BannerAd? _banner;
-  bool _loaded = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_banner != null) return;
-    _loadBanner();
-  }
-
-  Future<void> _loadBanner() async {
-    final width = MediaQuery.sizeOf(context).width.truncate();
-    final size = await AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(width);
-    if (!mounted || size == null) return;
-    final banner = BannerAd(
-      adUnitId: PromptGoAds._bannerId,
-      request: const AdRequest(),
-      size: size,
-      listener: BannerAdListener(
-        onAdLoaded: (ad) {
-          if (!mounted) {
-            ad.dispose();
-            return;
-          }
-          setState(() => _loaded = true);
-        },
-        onAdFailedToLoad: (ad, error) {
-          debugPrint('Banner load failed: $error');
-          ad.dispose();
-          if (mounted) setState(() { _banner = null; _loaded = false; });
-        },
-      ),
-    );
-    _banner = banner;
-    await banner.load();
-  }
-
-  @override
-  void dispose() {
-    _banner?.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final banner = _banner;
-    if (!_loaded || banner == null) return const SizedBox.shrink();
-    return SizedBox(
-      width: banner.size.width.toDouble(),
-      height: banner.size.height.toDouble(),
-      child: AdWidget(ad: banner),
-    );
-  }
-}
-
 
 Future<SharedPreferences?> _safePromptGoPreferences() async {
   try {
@@ -1259,7 +1195,6 @@ class _PromptLibraryState extends State<PromptLibrary> with WidgetsBindingObserv
               },
             ),
             _buildAdvertisementSection(context),
-            const PromptGoBannerAd(),
             const SizedBox(height: 10),
             visible.isEmpty
               ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
