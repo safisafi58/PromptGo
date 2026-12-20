@@ -1136,7 +1136,7 @@ class _AdminCategoriesPageState extends State<AdminCategoriesPage> {
       if (prompts.value is Map) {
         for (final entry in (prompts.value as Map).entries) {
           if (entry.value is Map && (entry.value['category'] ?? '').toString().trim() == oldName) {
-            updates '${entry.key}/category' = value;
+            updates['${entry.key}/category'] = value;
           }
         }
       }
@@ -1175,7 +1175,7 @@ class _AdminCategoriesPageState extends State<AdminCategoriesPage> {
       if (prompts.value is Map) {
         for (final entry in (prompts.value as Map).entries) {
           if (entry.value is Map && (entry.value['category'] ?? '').toString().trim() == name) {
-            updates '${entry.key}/category' = null;
+            updates['${entry.key}/category'] = null;
           }
         }
       }
