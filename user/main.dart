@@ -1155,6 +1155,21 @@ class _PromptLibraryState extends State<PromptLibrary> with WidgetsBindingObserv
                     if (name.isNotEmpty && image.isNotEmpty) images[name] = image;
                   }
                 }
+                final now = DateTime.now().millisecondsSinceEpoch;
+                final categoryCounts = <String, int>{
+                  'All': prompts.length,
+                  'New': prompts.where((p) {
+                    final created = p['createdAt'] is num ? (p['createdAt'] as num).toInt() : 0;
+                    return created > 0 && now - created <= const Duration(days: 7).inMilliseconds;
+                  }).length,
+                  'Trending': prompts.where((p) => p['isTrending'] == true).length,
+                };
+                for (final prompt in prompts) {
+                  final categoryName = (prompt['category'] ?? '').toString().trim();
+                  if (categoryName.isNotEmpty) {
+                    categoryCounts[categoryName] = (categoryCounts[categoryName] ?? 0) + 1;
+                  }
+                }
                 final active = prompts.map((p) => (p['category'] ?? '').toString().trim()).where((v) => v.isNotEmpty).toSet().toList()..sort();
                 final allCategories = <String>{'All', 'New', 'Trending', ...active}.toList();
                 return Column(
@@ -1199,6 +1214,7 @@ class _PromptLibraryState extends State<PromptLibrary> with WidgetsBindingObserv
                                                 category,
                                                 images[category] ?? '',
                                                 selectedCategory == category,
+                                                count: categoryCounts[category] ?? 0,
                                                 () async {
                                                   Navigator.pop(sheetContext);
                                                   if (category != 'All' && category != 'New' && category != 'Trending') {
@@ -1228,14 +1244,14 @@ class _PromptLibraryState extends State<PromptLibrary> with WidgetsBindingObserv
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                   children: [
-                    _buildCategoryCircle(context, 'All', '', selectedCategory == 'All', () => setState(() => selectedCategory = 'All')),
-                    _buildCategoryCircle(context, 'New', '', selectedCategory == 'New', () => setState(() => selectedCategory = 'New')),
-                    _buildCategoryCircle(context, 'Trending', '', selectedCategory == 'Trending', () => setState(() => selectedCategory = 'Trending')),
+                    _buildCategoryCircle(context, 'All', '', selectedCategory == 'All', () => setState(() => selectedCategory = 'All'), count: categoryCounts['All'] ?? 0),
+                    _buildCategoryCircle(context, 'New', '', selectedCategory == 'New', () => setState(() => selectedCategory = 'New'), count: categoryCounts['New'] ?? 0),
+                    _buildCategoryCircle(context, 'Trending', '', selectedCategory == 'Trending', () => setState(() => selectedCategory = 'Trending'), count: categoryCounts['Trending'] ?? 0),
                     for (final category in active)
                       _buildCategoryCircle(context, category, images[category] ?? '', selectedCategory == category, () async {
                         await PromptGoAds.instance.onUserClick();
                         if (context.mounted) setState(() => selectedCategory = category);
-                      }),
+                      }, count: categoryCounts[category] ?? 0),
                   ],
                 )),
                   ],
@@ -1314,7 +1330,13 @@ class _PromptLibraryState extends State<PromptLibrary> with WidgetsBindingObserv
   }
 
 
-  Widget _buildCategoryCircle(BuildContext context, String name, String imageUrl, bool selected, VoidCallback onTap) {
+  String _formatCategoryCount(int count) {
+    if (count < 1000) return count.toString();
+    final value = count / 1000;
+    return '${value.toStringAsFixed(value == value.roundToDouble() ? 0 : 1)}k';
+  }
+
+  Widget _buildCategoryCircle(BuildContext context, String name, String imageUrl, bool selected, VoidCallback onTap, {int count = 0}) {
     final color = Theme.of(context).colorScheme.primary;
     final specialColors = name == 'All'
         ? const [Color(0xFF08C8F8), Color(0xFF8A00F5)]
@@ -1377,7 +1399,14 @@ class _PromptLibraryState extends State<PromptLibrary> with WidgetsBindingObserv
             if (imageUrl.startsWith('http')) DecoratedBox(decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), color: Colors.black.withValues(alpha: selected ? .25 : .48))),
             Padding(padding: const EdgeInsets.all(9), child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
               Icon(icon, size: 20, color: imageUrl.startsWith('http') || selected || specialColors != null ? Colors.white : color),
-              Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: imageUrl.startsWith('http') || selected || specialColors != null ? Colors.white : Theme.of(context).colorScheme.onSurface, fontSize: 11, fontWeight: FontWeight.w900)),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(child: Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: imageUrl.startsWith('http') || selected || specialColors != null ? Colors.white : Theme.of(context).colorScheme.onSurface, fontSize: 11, fontWeight: FontWeight.w900))),
+                  const SizedBox(width: 3),
+                  Text(_formatCategoryCount(count), style: TextStyle(color: imageUrl.startsWith('http') || selected || specialColors != null ? Colors.white.withValues(alpha: .88) : Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 9, fontWeight: FontWeight.w700)),
+                ],
+              ),
             ])),
           ]),
         ),
