@@ -1715,7 +1715,7 @@ class ShortPromptsPage extends StatelessWidget {
   final ref=FirebaseDatabase.instance.ref('shortPrompts');
   return Scaffold(appBar:AppBar(title:const Text('Short Prompts')),body:StreamBuilder<DatabaseEvent>(stream:ref.onValue,builder:(context,snap){
    if(snap.hasError)return Center(child:Text('Could not load short prompts: ${snap.error}'));
-   if(!snap.hasData)return const _PromptGoShimmer(child: ListView(padding: EdgeInsets.all(14), children: [for (var i = 0; i < 5; i++) Padding(padding: EdgeInsets.only(bottom: 12), child: Row(children: [ _PromptGoSkeletonBlock(width: 92, height: 92, radius: 16), SizedBox(width: 12), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [ _PromptGoSkeletonBlock(width: 150, height: 14, radius: 6), SizedBox(height: 10), _PromptGoSkeletonBlock(height: 10, radius: 5), SizedBox(height: 7), _PromptGoSkeletonBlock(width: 180, height: 10, radius: 5) ])) ]))]));
+   if(!snap.hasData)return _PromptGoShimmer(child: ListView(padding: EdgeInsets.all(14), children: [for (var i = 0; i < 5; i++) Padding(padding: EdgeInsets.only(bottom: 12), child: Row(children: [ _PromptGoSkeletonBlock(width: 92, height: 92, radius: 16), SizedBox(width: 12), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [ _PromptGoSkeletonBlock(width: 150, height: 14, radius: 6), SizedBox(height: 10), _PromptGoSkeletonBlock(height: 10, radius: 5), SizedBox(height: 7), _PromptGoSkeletonBlock(width: 180, height: 10, radius: 5) ])) ]))]));
    final raw=snap.data!.snapshot.value;
    if(raw is! Map||raw.isEmpty)return const Center(child:Text('No short prompts available yet.'));
    final entries=raw.entries.where((e)=>e.value is Map).toList();
