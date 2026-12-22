@@ -1964,6 +1964,21 @@ class UsageAnalyticsPage extends StatelessWidget {
     return total;
   }
 
+  int _activeUserTotal(Map<dynamic, dynamic> daily, {DateTime? from, DateTime? to}) {
+    final installations = <String>{};
+    for (final entry in daily.entries) {
+      final day = DateTime.tryParse(entry.key.toString());
+      if (day == null) continue;
+      final normalized = DateTime(day.year, day.month, day.day);
+      if (from != null && normalized.isBefore(DateTime(from.year, from.month, from.day))) continue;
+      if (to != null && normalized.isAfter(DateTime(to.year, to.month, to.day))) continue;
+      if (entry.value is Map) {
+        installations.addAll((entry.value as Map).keys.map((key) => key.toString()));
+      }
+    }
+    return installations.length;
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Usage analytics')),
@@ -1980,6 +1995,8 @@ class UsageAnalyticsPage extends StatelessWidget {
         final prompts = promptRaw is Map ? Map<dynamic, dynamic>.from(promptRaw) : <dynamic, dynamic>{};
         final shortRaw = usage['shortPromptCopies'];
         final shortPrompts = shortRaw is Map ? Map<dynamic, dynamic>.from(shortRaw) : <dynamic, dynamic>{};
+        final activeRaw = usage['dailyActive'];
+        final dailyActive = activeRaw is Map ? Map<dynamic, dynamic>.from(activeRaw) : <dynamic, dynamic>{};
         final now = DateTime.now();
         final today = DateTime(now.year, now.month, now.day);
         final weekStart = today.subtract(Duration(days: today.weekday - 1));
@@ -1988,6 +2005,10 @@ class UsageAnalyticsPage extends StatelessWidget {
         final weekCopies = _copyTotal(dailyCopies, weekStart, today);
         final monthCopies = _copyTotal(dailyCopies, monthStart, today);
         final allCopies = prompts.values.fold<int>(0, (sum, value) => sum + _copyCount(value)) + shortPrompts.values.fold<int>(0, (sum, value) => sum + _copyCount(value));
+        final todayUsers = _activeUserTotal(dailyActive, from: today, to: today);
+        final weekUsers = _activeUserTotal(dailyActive, from: weekStart, to: today);
+        final monthUsers = _activeUserTotal(dailyActive, from: monthStart, to: today);
+        final allUsers = _activeUserTotal(dailyActive);
         Widget metric(String title, int value, IconData icon) => Card(child: Padding(
           padding: const EdgeInsets.all(14),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -2004,6 +2025,15 @@ class UsageAnalyticsPage extends StatelessWidget {
             metric('This week', weekCopies, Icons.date_range_outlined),
             metric('This month', monthCopies, Icons.calendar_month_outlined),
             metric('All time', allCopies, Icons.copy_all_outlined),
+          ]),
+          const SizedBox(height: 20),
+          const Text('Active app users', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 8),
+          GridView.count(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), crossAxisCount: 2, childAspectRatio: 1.65, crossAxisSpacing: 8, mainAxisSpacing: 8, children: [
+            metric('Today', todayUsers, Icons.person_outline),
+            metric('This week', weekUsers, Icons.groups_outlined),
+            metric('This month', monthUsers, Icons.people_alt_outlined),
+            metric('All time', allUsers, Icons.people_outline),
           ]),
         ]);
       },
