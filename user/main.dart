@@ -988,100 +988,15 @@ class _PromptGoSplashState extends State<PromptGoSplash> with SingleTickerProvid
   }
 }
 
-class _PromptGoShimmer extends StatefulWidget {
-  final Widget child;
-  const _PromptGoShimmer({required this.child});
-
-  @override
-  State<_PromptGoShimmer> createState() => _PromptGoShimmerState();
-}
-
-class _PromptGoShimmerState extends State<_PromptGoShimmer> with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 1350))..repeat();
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final base = dark ? const Color(0xff292b38) : const Color(0xffe7e8ef);
-    final highlight = dark ? const Color(0xff414456) : const Color(0xfffafaff);
-    return AnimatedBuilder(
-      animation: _controller,
-      child: widget.child,
-      builder: (context, child) {
-        final shift = -1.5 + (_controller.value * 3);
-        return ShaderMask(
-          blendMode: BlendMode.srcATop,
-          shaderCallback: (bounds) => LinearGradient(
-            begin: Alignment(shift, 0),
-            end: Alignment(shift + 1.2, 0),
-            colors: [base, highlight, base],
-            stops: const [0.25, 0.5, 0.75],
-          ).createShader(bounds),
-          child: child,
-        );
-      },
-    );
-  }
-}
-
-class _PromptGoSkeletonBlock extends StatelessWidget {
-  final double width;
-  final double height;
-  final double radius;
-  const _PromptGoSkeletonBlock({this.width = double.infinity, required this.height, this.radius = 14});
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: width,
-    height: height,
-    decoration: BoxDecoration(color: Theme.of(context).brightness == Brightness.dark ? const Color(0xff292b38) : const Color(0xffe7e8ef), borderRadius: BorderRadius.circular(radius)),
-  );
-}
-
 class _PromptGoHomeSkeleton extends StatelessWidget {
   const _PromptGoHomeSkeleton();
 
   @override
-  Widget build(BuildContext context) => _PromptGoShimmer(
-    child: SingleChildScrollView(
-      physics: const NeverScrollableScrollPhysics(),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Padding(padding: const EdgeInsets.fromLTRB(16, 14, 16, 10), child: _PromptGoSkeletonBlock(height: 166, radius: 24)),
-        const Padding(padding: EdgeInsets.fromLTRB(18, 12, 18, 12), child: _PromptGoSkeletonBlock(width: 170, height: 18, radius: 7)),
-        SizedBox(height: 105, child: ListView.separated(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          scrollDirection: Axis.horizontal,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: 5,
-          separatorBuilder: (_, __) => const SizedBox(width: 13),
-          itemBuilder: (_, __) => const Column(children: [
-            _PromptGoSkeletonBlock(width: 62, height: 62, radius: 31),
-            SizedBox(height: 8),
-            _PromptGoSkeletonBlock(width: 58, height: 9, radius: 5),
-          ]),
-        )),
-        const Padding(padding: EdgeInsets.fromLTRB(18, 8, 18, 12), child: _PromptGoSkeletonBlock(width: 130, height: 18, radius: 7)),
-        for (var i = 0; i < 4; i++)
-          Padding(padding: const EdgeInsets.fromLTRB(14, 0, 14, 12), child: Row(children: [
-            const _PromptGoSkeletonBlock(width: 104, height: 112, radius: 17),
-            const SizedBox(width: 13),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              _PromptGoSkeletonBlock(width: i.isEven ? 150 : 115, height: 13, radius: 6),
-              const SizedBox(height: 12),
-              const _PromptGoSkeletonBlock(height: 10, radius: 5),
-              const SizedBox(height: 7),
-              const _PromptGoSkeletonBlock(width: 180, height: 10, radius: 5),
-              const SizedBox(height: 14),
-              const _PromptGoSkeletonBlock(width: 82, height: 25, radius: 9),
-            ])),
-          ])),
-      ]),
+  Widget build(BuildContext context) => const Center(
+    child: SizedBox(
+      width: 32,
+      height: 32,
+      child: CircularProgressIndicator(strokeWidth: 2.8),
     ),
   );
 }
@@ -1715,7 +1630,7 @@ class ShortPromptsPage extends StatelessWidget {
   final ref=FirebaseDatabase.instance.ref('shortPrompts');
   return Scaffold(appBar:AppBar(title:const Text('Short Prompts')),body:StreamBuilder<DatabaseEvent>(stream:ref.onValue,builder:(context,snap){
    if(snap.hasError)return Center(child:Text('Could not load short prompts: ${snap.error}'));
-   if(!snap.hasData)return _PromptGoShimmer(child: ListView(padding: EdgeInsets.all(14), children: [for (var i = 0; i < 5; i++) Padding(padding: EdgeInsets.only(bottom: 12), child: Row(children: [ _PromptGoSkeletonBlock(width: 92, height: 92, radius: 16), SizedBox(width: 12), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [ _PromptGoSkeletonBlock(width: 150, height: 14, radius: 6), SizedBox(height: 10), _PromptGoSkeletonBlock(height: 10, radius: 5), SizedBox(height: 7), _PromptGoSkeletonBlock(width: 180, height: 10, radius: 5) ])) ]))]));
+   if(!snap.hasData)return const Center(child: CircularProgressIndicator());
    final raw=snap.data!.snapshot.value;
    if(raw is! Map||raw.isEmpty)return const Center(child:Text('No short prompts available yet.'));
    final entries=raw.entries.where((e)=>e.value is Map).toList();
