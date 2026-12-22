@@ -1964,18 +1964,6 @@ class UsageAnalyticsPage extends StatelessWidget {
     return total;
   }
 
-  int _copyTotal(Map<dynamic, dynamic> daily, DateTime from, DateTime to) {
-    var total = 0;
-    for (var date = DateTime(from.year, from.month, from.day);
-        !date.isAfter(DateTime(to.year, to.month, to.day));
-        date = date.add(const Duration(days: 1))) {
-      final key = '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
-      final value = daily[key];
-      total += value is num ? value.toInt() : int.tryParse('$value') ?? 0;
-    }
-    return total;
-  }
-
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Usage analytics')),
@@ -1994,8 +1982,6 @@ class UsageAnalyticsPage extends StatelessWidget {
         final shortPrompts = shortRaw is Map ? Map<dynamic, dynamic>.from(shortRaw) : <dynamic, dynamic>{};
         final now = DateTime.now();
         final today = DateTime(now.year, now.month, now.day);
-        final weekStart = today.subtract(Duration(days: today.weekday - 1));
-        final monthStart = DateTime(today.year, today.month, 1);
         final weekStart = today.subtract(Duration(days: today.weekday - 1));
         final monthStart = DateTime(today.year, today.month, 1);
         final todayCopies = _copyTotal(dailyCopies, today, today);
