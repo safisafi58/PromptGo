@@ -514,7 +514,7 @@ class _AdminHomeState extends State<AdminHome> {
         ListTile(leading: const Icon(Icons.person_outline), title: const Text('Admin profile'), subtitle: const Text('Edit your personal details'), onTap: () async { Navigator.pop(context); await Navigator.push(context, MaterialPageRoute(builder: (_) => AdminProfilePage(isOwner: isOwner))); if (!mounted) return; setState(() { _drawerProfileFuture = AdminApi.call('get_my_profile').then((data) { final raw = data['profile']; return raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{}; }); }); }),
         ListTile(leading: const Icon(Icons.report_problem_outlined), title: Text(isOwner ? 'Admin reports' : 'Report a problem'), subtitle: Text(isOwner ? 'View reports from secondary admins' : 'Send a report to the primary admin'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => AdminReportsPage(isOwner: isOwner))); }),
         if (isOwner) ListTile(leading: const Icon(Icons.admin_panel_settings_outlined), title: const Text('Manage Admins'), subtitle: const Text('Only the primary admin can add or remove admins'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminAccountsPage())); }),
-        ListTile(leading: const Icon(Icons.analytics_outlined), title: const Text('Usage analytics'), subtitle: const Text('Daily active users and prompt copy counts'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const UsageAnalyticsPage())); }),
+        ListTile(leading: const Icon(Icons.analytics_outlined), title: const Text('Usage analytics'), subtitle: const Text('Post copy statistics'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const UsageAnalyticsPage())); }),
         ListTile(leading: const Icon(Icons.category_outlined), title: const Text('Manage categories'), subtitle: const Text('Create categories and choose their round images'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminCategoriesPage())); }),
         if (isOwner) ListTile(leading: const Icon(Icons.photo_library_outlined), title: const Text('Uploaded Images'), subtitle: const Text('View and delete images stored in Supabase'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminUploadedImagesPage())); }),
         ListTile(leading: const Icon(Icons.short_text_rounded), title: const Text('Short Prompts'), subtitle: const Text('Manage short title-and-prompt cards'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => AdminShortPromptsPage(isOwner: isOwner))); }),
@@ -1952,30 +1952,6 @@ class UsageAnalyticsPage extends StatelessWidget {
     return 0;
   }
 
-  int _dailyCount(Map<dynamic, dynamic> daily, DateTime from, DateTime to) {
-    var total = 0;
-    for (var date = DateTime(from.year, from.month, from.day);
-        !date.isAfter(DateTime(to.year, to.month, to.day));
-        date = date.add(const Duration(days: 1))) {
-      final key = '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
-      final value = daily[key];
-      total += value is Map ? value.length : 0;
-    }
-    return total;
-  }
-
-  Set<String> _uniqueUsers(Map<dynamic, dynamic> daily, DateTime from, DateTime to) {
-    final ids = <String>{};
-    for (var date = DateTime(from.year, from.month, from.day);
-        !date.isAfter(DateTime(to.year, to.month, to.day));
-        date = date.add(const Duration(days: 1))) {
-      final key = '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
-      final value = daily[key];
-      if (value is Map) ids.addAll(value.keys.map((e) => e.toString()));
-    }
-    return ids;
-  }
-
   int _copyTotal(Map<dynamic, dynamic> daily, DateTime from, DateTime to) {
     var total = 0;
     for (var date = DateTime(from.year, from.month, from.day);
@@ -1998,8 +1974,6 @@ class UsageAnalyticsPage extends StatelessWidget {
         if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
         final raw = snapshot.data!.snapshot.value;
         final usage = raw is Map ? Map<dynamic, dynamic>.from(raw) : <dynamic, dynamic>{};
-        final dailyRaw = usage['dailyActive'];
-        final daily = dailyRaw is Map ? Map<dynamic, dynamic>.from(dailyRaw) : <dynamic, dynamic>{};
         final copyRaw = usage['dailyCopyCounts'];
         final dailyCopies = copyRaw is Map ? Map<dynamic, dynamic>.from(copyRaw) : <dynamic, dynamic>{};
         final promptRaw = usage['promptCopies'];
@@ -2010,12 +1984,7 @@ class UsageAnalyticsPage extends StatelessWidget {
         final today = DateTime(now.year, now.month, now.day);
         final weekStart = today.subtract(Duration(days: today.weekday - 1));
         final monthStart = DateTime(today.year, today.month, 1);
-        final todayUsers = _uniqueUsers(daily, today, today).length;
-        final weekUsers = _uniqueUsers(daily, weekStart, today).length;
-        final monthUsers = _uniqueUsers(daily, monthStart, today).length;
-        final allUsers = _uniqueUsers(daily, DateTime(2000), today).length;
         final allCopies = prompts.values.fold<int>(0, (sum, value) => sum + _copyCount(value)) + shortPrompts.values.fold<int>(0, (sum, value) => sum + _copyCount(value));
-        final days = daily.entries.toList()..sort((a, b) => b.key.toString().compareTo(a.key.toString()));
         Widget metric(String title, int value, IconData icon) => Card(child: Padding(
           padding: const EdgeInsets.all(14),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
