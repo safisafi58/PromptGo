@@ -1964,6 +1964,18 @@ class UsageAnalyticsPage extends StatelessWidget {
     return total;
   }
 
+  int _copyTotal(Map<dynamic, dynamic> daily, DateTime from, DateTime to) {
+    var total = 0;
+    for (var date = DateTime(from.year, from.month, from.day);
+        !date.isAfter(DateTime(to.year, to.month, to.day));
+        date = date.add(const Duration(days: 1))) {
+      final key = '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+      final value = daily[key];
+      total += value is num ? value.toInt() : int.tryParse('$value') ?? 0;
+    }
+    return total;
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Usage analytics')),
@@ -1984,6 +1996,11 @@ class UsageAnalyticsPage extends StatelessWidget {
         final today = DateTime(now.year, now.month, now.day);
         final weekStart = today.subtract(Duration(days: today.weekday - 1));
         final monthStart = DateTime(today.year, today.month, 1);
+        final weekStart = today.subtract(Duration(days: today.weekday - 1));
+        final monthStart = DateTime(today.year, today.month, 1);
+        final todayCopies = _copyTotal(dailyCopies, today, today);
+        final weekCopies = _copyTotal(dailyCopies, weekStart, today);
+        final monthCopies = _copyTotal(dailyCopies, monthStart, today);
         final allCopies = prompts.values.fold<int>(0, (sum, value) => sum + _copyCount(value)) + shortPrompts.values.fold<int>(0, (sum, value) => sum + _copyCount(value));
         Widget metric(String title, int value, IconData icon) => Card(child: Padding(
           padding: const EdgeInsets.all(14),
@@ -1994,25 +2011,14 @@ class UsageAnalyticsPage extends StatelessWidget {
           ]),
         ));
         return ListView(padding: const EdgeInsets.all(16), children: [
-          const Text('Active users (unique app installations)', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
-          const SizedBox(height: 8),
-          GridView.count(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), crossAxisCount: 2, childAspectRatio: 1.65, crossAxisSpacing: 8, mainAxisSpacing: 8, children: [
-            metric('Today', todayUsers, Icons.today_outlined),
-            metric('This week', weekUsers, Icons.date_range_outlined),
-            metric('This month', monthUsers, Icons.calendar_month_outlined),
-            metric('All time', allUsers, Icons.people_alt_outlined),
-          ]),
-          const SizedBox(height: 16),
           const Text('Total post copies', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
           const SizedBox(height: 8),
-          metric('All posts combined', allCopies, Icons.copy_all_outlined),
-          const SizedBox(height: 16),
-          const Text('Daily active users', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
-          if (days.isEmpty) const Card(child: ListTile(title: Text('No daily usage data yet.'))),
-          for (final entry in days.take(14))
-            Card(child: ListTile(leading: const Icon(Icons.calendar_today_outlined), title: Text(entry.key.toString()), trailing: Text('${entry.value is Map ? (entry.value as Map).length : 0} users'))),
-          const SizedBox(height: 12),
-          const Text('User counts are anonymous unique installations. Weekly and monthly figures count each installation once in that period.', style: TextStyle(height: 1.4)),
+          GridView.count(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), crossAxisCount: 2, childAspectRatio: 1.65, crossAxisSpacing: 8, mainAxisSpacing: 8, children: [
+            metric('Today', todayCopies, Icons.today_outlined),
+            metric('This week', weekCopies, Icons.date_range_outlined),
+            metric('This month', monthCopies, Icons.calendar_month_outlined),
+            metric('All time', allCopies, Icons.copy_all_outlined),
+          ]),
         ]);
       },
     ),
