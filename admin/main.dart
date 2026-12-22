@@ -2014,13 +2014,8 @@ class UsageAnalyticsPage extends StatelessWidget {
         final weekUsers = _uniqueUsers(daily, weekStart, today).length;
         final monthUsers = _uniqueUsers(daily, monthStart, today).length;
         final allUsers = _uniqueUsers(daily, DateTime(2000), today).length;
-        final todayCopies = _copyTotal(dailyCopies, today, today);
-        final weekCopies = _copyTotal(dailyCopies, weekStart, today);
-        final monthCopies = _copyTotal(dailyCopies, monthStart, today);
         final allCopies = prompts.values.fold<int>(0, (sum, value) => sum + _copyCount(value)) + shortPrompts.values.fold<int>(0, (sum, value) => sum + _copyCount(value));
         final days = daily.entries.toList()..sort((a, b) => b.key.toString().compareTo(a.key.toString()));
-        final promptRows = prompts.entries.toList()..sort((a, b) => _copyCount(b.value).compareTo(_copyCount(a.value)));
-        final shortRows = shortPrompts.entries.toList()..sort((a, b) => _copyCount(b.value).compareTo(_copyCount(a.value)));
         Widget metric(String title, int value, IconData icon) => Card(child: Padding(
           padding: const EdgeInsets.all(14),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -2039,29 +2034,14 @@ class UsageAnalyticsPage extends StatelessWidget {
             metric('All time', allUsers, Icons.people_alt_outlined),
           ]),
           const SizedBox(height: 16),
-          const Text('Prompt copy counts', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+          const Text('Total post copies', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
           const SizedBox(height: 8),
-          GridView.count(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), crossAxisCount: 2, childAspectRatio: 1.65, crossAxisSpacing: 8, mainAxisSpacing: 8, children: [
-            metric('Today', todayCopies, Icons.copy_outlined),
-            metric('This week', weekCopies, Icons.date_range_outlined),
-            metric('This month', monthCopies, Icons.calendar_month_outlined),
-            metric('All time', allCopies, Icons.copy_all_outlined),
-          ]),
+          metric('All posts combined', allCopies, Icons.copy_all_outlined),
           const SizedBox(height: 16),
           const Text('Daily active users', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
           if (days.isEmpty) const Card(child: ListTile(title: Text('No daily usage data yet.'))),
           for (final entry in days.take(14))
             Card(child: ListTile(leading: const Icon(Icons.calendar_today_outlined), title: Text(entry.key.toString()), trailing: Text('${entry.value is Map ? (entry.value as Map).length : 0} users'))),
-          const SizedBox(height: 12),
-          const Text('Prompt copies by prompt', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
-          if (promptRows.isEmpty) const Card(child: ListTile(title: Text('No prompt copies recorded yet.'))),
-          for (final entry in promptRows)
-            Card(child: ListTile(leading: const Icon(Icons.article_outlined), title: Text(entry.value is Map ? (entry.value['title'] ?? 'Prompt').toString() : 'Prompt'), subtitle: const Text('Full prompt'), trailing: Text('${_copyCount(entry.value)}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)))),
-          const SizedBox(height: 12),
-          const Text('Short prompt copies', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
-          if (shortRows.isEmpty) const Card(child: ListTile(title: Text('No short prompt copies recorded yet.'))),
-          for (final entry in shortRows)
-            Card(child: ListTile(leading: const Icon(Icons.short_text_rounded), title: Text(entry.value is Map ? (entry.value['title'] ?? 'Short prompt').toString() : 'Short prompt'), subtitle: const Text('Short prompt'), trailing: Text('${_copyCount(entry.value)}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)))),
           const SizedBox(height: 12),
           const Text('User counts are anonymous unique installations. Weekly and monthly figures count each installation once in that period.', style: TextStyle(height: 1.4)),
         ]);
